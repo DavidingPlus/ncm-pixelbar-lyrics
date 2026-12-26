@@ -1,0 +1,61 @@
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
+import { manage, plugins } from '../dependencies/windows'
+import { connect, supported } from '../devices/pixelbar'
+import { Screen, stableRead } from '../devices/screen'
+import { gsmtc } from '../providers/gsmtc'
+import { loadGsm, loadHid, root, snapshot } from './native'
+import { synchronizer } from './sync'
+
+async function main() {
+  const [cmd = 'start', flag] = process.argv.slice(2)
+  if (cmd === 'install' || cmd === 'repair' || cmd === 'uninstall') return manage(root, cmd, flag)
+  if (!['start', 'status', 'recover'].includes(cmd)) {
+    throw Error('可用命令 start | status | recover | install | repair | uninstall')
+  }
+  const hid = loadHid()
+  const screen = new Screen(snapshot, () => connect(hid))
+  if (cmd === 'recover') return screen.recover()
+  const manager = plugins(root)
+  const installation = manager.inspect()
+  console.log('BetterNCM 1.3.3 + InfLink-rs 3.4.1', installation, manager.profile)
+  const read = gsmtc(loadGsm())
+  if (cmd === 'status') {
+    const session = read()
+    console.log('GSMTC', session?.state ?? '无有效会话', session?.title ?? '')
+    const h = connect(hid)
+    try {
+      const current = stableRead(h)
+      console.log('Halo PixelBar', current, supported(current) ? '支持接管' : '不接管')
+    } finally { h.close() }
+    screen.checkPending()
+    return
+  }
+  if (installation === 'incomplete') throw Error('插件不完整，请先修复')
+  if (installation === 'absent') console.warn('尚未安装插件，原版网易云不会提供带曲号的媒体会话')
+  screen.checkPending()
+  mkdirSync(dirname(snapshot), { recursive: true })
+  const sync = synchronizer(read, screen)
+  let done = false
+  const stop = () => { done = true }
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP'] as const) process.on(signal, stop)
+  process.stdin.setEncoding('utf8')
+  process.stdin.on('data', data => { if (String(data).trim().toLowerCase() === 'q') stop() })
+  console.log('正在同步。输入 q 并回车或按 Ctrl+C 退出并恢复原屏')
+  try {
+    while (!done) {
+      sync.poll()
+      await pause(80)
+    }
+  } finally {
+    process.stdin.pause()
+    sync.stop()
+    screen.finish()
+  }
+}
+
+main().catch(e => {
+  console.error(e.message)
+  process.exitCode = 1
+})

@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict'
+import * as fs from 'node:fs'
+import { join } from 'node:path'
+import test, { TestContext } from 'node:test'
+import { root } from '../src/app/native'
+import { deployment, sha } from '../src/dependencies/deploy'
+import pins from '../src/dependencies/pins.json'
+import { manage } from '../src/dependencies/windows'
+
+function fixture(t: TestContext) {
+  const folder = fs.mkdtempSync(join(root, '.build/halo-install-'))
+  t.after(() => fs.rmSync(folder, { recursive: true }))
+  const app = join(folder, 'player')
+  const packages = join(folder, 'plugins')
+  fs.mkdirSync(app)
+  fs.mkdirSync(packages)
+  for (const name of ['InfLink-rs.plugin', 'BetterNCMII-1.3.3.dll'])
+    fs.copyFileSync(join(root, 'plugins', name), join(packages, name))
+  const setting = {
+    value: '', fail: false,
+    read() { return this.value },
+    set(value: string) {
+      if (this.fail) throw Error('setting failed')
+      this.value = value
+    }
+  }
+  const manager = deployment(app, folder, setting)
+  const dll = join(app, 'msimg32.dll')
+  const plugin = join(manager.profile, 'plugins/InfLink-rs.plugin')
+  const record = join(folder, '.state/owner.json')
+  return { ...manager, folder, packages, dll, plugin, record, setting }
+}
+
+test('no mutation without explicit consent', () => {
+  for (const cmd of ['install', 'repair', 'uninstall'] as const)
+    assert.throws(() => manage(root, cmd), /consent/)
+})
+
+test('pinned packages, idempotent installation, repair missing files and remove only ours', t => {
+  const f = fixture(t)
+  assert.equal(f.inspect(), 'absent')
+  assert.throws(() => f.apply('repair'))
+  f.apply('install')
+  assert.equal(f.setting.value, f.profile)
+  assert.equal(sha(fs.readFileSync(f.dll)), pins.loader)
+  assert.equal(sha(fs.readFileSync(f.plugin)), pins.plugin)
+  const mtime = fs.statSync(f.dll).mtimeMs
+  f.apply('install')
+  fs.unlinkSync(f.plugin)
+  assert.equal(f.inspect(), 'incomplete')
+  assert.throws(() => f.apply('install'), /repair/)
+  f.apply('repair')
+  assert.equal(fs.statSync(f.dll).mtimeMs, mtime)
+  assert.equal(sha(fs.readFileSync(f.plugin)), pins.plugin)
+  fs.unlinkSync(f.dll)
+  f.setting.value = ''
+  f.apply('repair')
+  assert.equal(f.inspect(), 'installed')
+  const user = join(f.profile, 'config.json')
+  fs.writeFileSync(user, 'user')
+  f.apply('uninstall')
+  assert.equal(fs.readFileSync(user, 'utf8'), 'user')
+  assert(!fs.existsSync(f.dll) && !fs.existsSync(f.plugin) && !fs.existsSync(f.record))
+  assert.equal(f.setting.value, '')
+})
+
+test('unknown ownership, plugin, changed file and link conflicts fail closed', t => {
+  const f = fixture(t)
+  fs.writeFileSync(f.dll, 'user')
+  assert.throws(() => f.apply('install'), /归属/)
+  assert.equal(fs.readFileSync(f.dll, 'utf8'), 'user')
+  fs.unlinkSync(f.dll)
+  f.setting.value = 'other'
+  assert.throws(() => f.apply('install'), /归属/)
+  f.setting.value = ''
+  f.apply('install')
+  const extra = join(f.profile, 'plugins/other.plugin')
+  fs.writeFileSync(extra, 'user')
+  assert.throws(() => f.apply('repair'), /未知插件/)
+  fs.unlinkSync(extra)
+  const link = join(f.folder, 'link')
+  fs.linkSync(f.plugin, link)
+  assert.throws(() => f.apply('uninstall'), /链接/)
+  fs.unlinkSync(link)
+  fs.writeFileSync(f.plugin, 'changed')
+  assert.throws(() => f.apply('repair'), /变化/)
+  assert.throws(() => f.apply('uninstall'), /变化/)
+  assert.equal(fs.readFileSync(f.plugin, 'utf8'), 'changed')
+  assert(fs.existsSync(f.dll))
+  fs.writeFileSync(f.record, '{}')
+  assert.throws(() => f.apply('repair'), /安装记录/)
+})
+
+test('failed configuration, first package and loader roll back a fresh install', t => {
+  for (const stage of ['setting', 'InfLink-rs.plugin', 'BetterNCMII-1.3.3.dll']) {
+    const f = fixture(t)
+    if (stage === 'setting') f.setting.fail = true
+    else fs.writeFileSync(join(f.packages, stage), 'bad')
+    assert.throws(() => f.apply('install'), /校验失败|setting failed/)
+    assert(!fs.existsSync(f.record) && !fs.existsSync(f.dll) && !fs.existsSync(f.profile))
+    assert.equal(f.setting.value, '')
+  }
+})
+
+test('failed repair restores missing state, failed uninstall restores both packages', t => {
+  const f = fixture(t)
+  f.apply('install')
+  f.setting.fail = true
+  assert.throws(() => f.apply('uninstall'), /setting failed/)
+  assert.equal(f.inspect(), 'installed')
+  f.setting.fail = false
+  fs.unlinkSync(f.plugin)
+  fs.unlinkSync(f.dll)
+  fs.writeFileSync(join(f.packages, 'BetterNCMII-1.3.3.dll'), 'bad')
+  assert.throws(() => f.apply('repair'), /校验失败/)
+  assert(!fs.existsSync(f.plugin) && !fs.existsSync(f.dll) && fs.existsSync(f.record))
+  f.apply('uninstall')
+  assert.equal(f.inspect(), 'absent')
+})

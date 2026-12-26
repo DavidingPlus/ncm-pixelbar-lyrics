@@ -1,1 +1,7 @@
-/docs/phase-*
+/.tmp-phase*/
+/.build/
+/node_modules/
+/plugins/*.dll
+/plugins/*.plugin
+/plugins/*.part
+/.state/

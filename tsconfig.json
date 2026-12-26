@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "Node16",
+    "lib": ["ES2023", "ES2022.Intl"],
+    "types": ["node"],
+    "strict": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "rootDir": ".",
+    "outDir": ".build/js",
+    "noEmitOnError": true
+  },
+  "include": ["src", "tests"]
+}

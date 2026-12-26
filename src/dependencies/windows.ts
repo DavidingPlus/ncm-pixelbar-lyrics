@@ -41,10 +41,10 @@ export function detect() {
 function userProfile(value?: string) {
   const action = value === undefined
     ? "[Console]::Write([Environment]::GetEnvironmentVariable('BETTERNCM_PROFILE','User'))"
-    : "[Environment]::SetEnvironmentVariable('BETTERNCM_PROFILE',$env:HALO_PROFILE_VALUE,'User')"
+    : "[Environment]::SetEnvironmentVariable('BETTERNCM_PROFILE',$env:NCM_PIXELBAR_LYRICS_PROFILE_VALUE,'User')"
   return execFileSync(join(sys, 'WindowsPowerShell/v1.0/powershell.exe'),
     ['-NoProfile', '-NonInteractive', '-Command', "$ErrorActionPreference='Stop';" + action],
-    { encoding: 'utf8', windowsHide: true, env: { ...process.env, HALO_PROFILE_VALUE: value } })
+    { encoding: 'utf8', windowsHide: true, env: { ...process.env, NCM_PIXELBAR_LYRICS_PROFILE_VALUE: value } })
 }
 
 export function plugins(root: string) {

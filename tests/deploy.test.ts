@@ -8,7 +8,7 @@ import pins from '../src/dependencies/pins.json'
 import { manage } from '../src/dependencies/windows'
 
 function fixture(t: TestContext) {
-  const folder = fs.mkdtempSync(join(root, '.build/halo-install-'))
+  const folder = fs.mkdtempSync(join(root, '.build/ncm-pixelbar-lyrics-install-'))
   t.after(() => fs.rmSync(folder, { recursive: true }))
   const app = join(folder, 'player')
   const packages = join(folder, 'plugins')

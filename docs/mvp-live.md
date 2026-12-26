@@ -6,7 +6,7 @@
 
 - 初始网易云进程数为零，安装目录没有加载器，项目无归属记录、待恢复屏幕快照和插件配置。用户级插件路径未设置。开始菜单、桌面快捷方式均指向 Scoop 的 current 目录，参数为空。
 - 使用正式入口运行 install 两次，第二次未改写加载器、InfLink 包和归属记录。临时移走本次安装的 InfLink 包，status 由 installed 变为 incomplete。repair 补回后与原件哈希相同，加载器时间未变。
-- 启动 PowerShell 从当前用户配置读取 BETTERNCM_PROFILE，核对等于 `D:\Workspace\halo-pixelbar-lyrics\.state\betterncm` 后，经原桌面快捷方式启动。三个进程均加载原安装目录的 MSIMG32、MSVCP140 和项目内的 InfLink x64 后端。未注销 Windows，未单独检验已打开的资源管理器是否自动刷新环境。未出现 `C:\betterncm`。
+- 在 PowerShell 中读取用户级 `BETTERNCM_PROFILE`，确认其指向当时项目根目录下的 `.state\betterncm` 后，经原桌面快捷方式启动。三个进程均加载原安装目录的 MSIMG32、MSVCP140 和项目内的 InfLink x64 后端。未注销 Windows，未单独检验已打开的资源管理器是否自动刷新环境。未出现 `C:\betterncm`。
 - 从托盘退出后确认进程归零。卸载前[运行目录中的 11 个文件](mvp-evidence/installed.csv)与[锁定指纹](../src/dependencies/pins.json)相符。执行 uninstall 后，客户端加载器、运行目录、归属记录和用户变量均已移除，status 返回 absent。项目 `plugins/` 内两份原始发行文件保留且指纹一致。
 - 安装前后分别统计 171 个程序目录文件及两条快捷方式，名称集合一致。171 项 SHA-256 一致，包括主程序、运行库和两条快捷方式。以下两项保留现场状态，未用备份覆盖。播放、切换与跳转可能改变队列位置及历史。
 

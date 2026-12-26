@@ -56,7 +56,7 @@ test('ignore valid but stale EE replies from another handle before issuing a que
 })
 
 function fixture(t: TestContext, original = white) {
-  const root = fs.mkdtempSync(join(tmpdir(), 'halo-screen-'))
+  const root = fs.mkdtempSync(join(tmpdir(), 'ncm-pixelbar-lyrics-screen-'))
   t.after(() => fs.rmSync(root, { recursive: true }))
   const file = join(root, 'screen.json')
   const panel = {

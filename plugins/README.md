@@ -1,6 +1,6 @@
 # 本地发行文件
 
-这两个文件供部署命令读取，保留在当前项目中并由 Git 忽略。文件存在只代表资源已备好。`npm.cmd run build` 会按[校验清单](../src/dependencies/pins.json)检查文件，缺少时从锁定的上游版本获取。
+这两个文件供部署命令读取，保留在当前项目中并由 Git 忽略。文件存在只代表资源已备好。`pnpm.cmd run build` 会按[校验清单](../src/dependencies/pins.json)检查文件，缺少时从锁定的上游版本获取。
 
 | 文件 | SHA-256 |
 | --- | --- |

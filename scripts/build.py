@@ -34,14 +34,14 @@ def obtain(file, url, expected):
     return verify(file, expected)
 
 
-def compile_native(node):
+def compile_native():
     headers = obtain(CACHE / 'node-v22.24.0-headers.tar.gz', NODE_URL + 'node-v22.24.0-headers.tar.gz',
                      'F4A0E9F27DF462F6A72EADC685FC5088FE2824191CDC8A370E1C24C3144A8E12')
     obtain(CACHE / 'node.lib', NODE_URL + 'win-x64/node.lib',
            '0F707862BDB35D9ED7CC7F558470FA19EE4DAB3DEE4C029CF58487B988C41C0B')
-    gyp = node.parent / 'node_modules/npm/node_modules/node-gyp'
-    hook = verify(gyp / 'src/win_delay_load_hook.cc',
-                  'B339840A98E7AD5106384473D94BDE68DD3E8D34028DAD64F09E5A6453BF8422')
+    hook = obtain(CACHE / 'win_delay_load_hook.cc',
+                  'https://raw.githubusercontent.com/nodejs/node-gyp/v11.5.0/src/win_delay_load_hook.cc',
+                  'EC2357FFDF512151C21A52326AD3396AAA650B83E5C4A31153D216A155F68ECC')
     vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
     vs = subprocess.check_output([vswhere, '-latest', '-products', '*', '-version', '[16,17)',
                                   '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
@@ -67,4 +67,4 @@ if __name__ == '__main__':
     obtain(PLUGINS / 'InfLink-rs.plugin',
            'https://github.com/apoint123/inflink-rs/releases/download/v3.4.1/InfLink-rs.plugin',
            PINS['plugin'])
-    compile_native(node)
+    compile_native()

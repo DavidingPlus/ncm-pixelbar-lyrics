@@ -1,4 +1,4 @@
-// Run explicitly with --screen. Never run as part of npm test.
+// Run explicitly with --screen. Never run as part of pnpm test.
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'

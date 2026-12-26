@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "description": "网易云音乐与花再 Halo PixelBar 音箱的轻量级实时歌词同步工具。",
   "private": true,
+  "packageManager": "pnpm@12.29.0",
   "engines": { "node": "22.24.0" },
   "scripts": {
     "test": "tsc && node --test .build/js/tests/*.test.js",
-    "build": "python scripts/build.py && npm test",
+    "build": "python scripts/build.py && pnpm test",
     "start": "node .build/js/src/app/main.js"
   },
   "dependencies": {

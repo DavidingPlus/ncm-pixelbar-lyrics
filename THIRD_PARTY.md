@@ -5,7 +5,7 @@
 | 组件 | 使用位置及来源 | 许可或声明 |
 | --- | --- | --- |
 | [Node.js 22.24.0](https://nodejs.org/dist/v22.24.0/) x64 | 运行时、Node-API 头文件和 node.lib | [官方 LICENSE 和所含第三方声明](licenses/Node-22.24.0.txt) |
-| [node-gyp 11.5.0](https://github.com/nodejs/node-gyp/tree/v11.5.0) | 使用所锁 Node 自带 npm 中的 win_delay_load_hook.cc 编译绑定 | [MIT](licenses/node-gyp.txt) |
+| [node-gyp 11.5.0](https://github.com/nodejs/node-gyp/tree/v11.5.0) | 构建时下载并校验 [win_delay_load_hook.cc](https://github.com/nodejs/node-gyp/blob/v11.5.0/src/win_delay_load_hook.cc)，用于编译绑定 | [MIT](licenses/node-gyp.txt) |
 | [node-hid 3.5.0](https://www.npmjs.com/package/node-hid/v/3.5.0) | 仅加载 HID-win32-x64/node-napi-v4.node | 元数据列出 MIT OR X11，保留随包 [BSD 风格文本](licenses/node-hid.txt)，发布前核对差异 |
 | [HIDAPI 0.15.0](https://github.com/libusb/hidapi/tree/hidapi-0.15.0) | node-hid 包内的 HIDAPI | 选用随包 [BSD 条款](licenses/HIDAPI-BSD.txt) |
 | [node-addon-api 8.9.2](https://github.com/nodejs/node-addon-api) | node-hid 依赖 | [MIT](licenses/node-addon-api.md) |
@@ -15,7 +15,7 @@
 
 两个插件版本的许可证原文经本地比对，SHA-256 均为 `3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986`。发行文件摘要见 [plugins](plugins/README.md)。Node、node-hid、SDK 和延迟加载源文件指纹见[构建脚本](scripts/build.py)。安装文件及已知运行缓存指纹见 [pins.json](src/dependencies/pins.json)。
 
-构建依赖包括 TypeScript 5.9.3（Apache-2.0）、@types/node 22.19.1、undici-types 6.21.0 和 pkg-prebuilds 1.1.0（MIT），版本及完整性记录在 [package-lock.json](package-lock.json)。Windows SDK、Visual Studio、Python、npm 和网易云客户端均由本机提供。未捆绑客户端、歌曲或歌词。
+构建依赖包括 TypeScript 5.9.3（Apache-2.0）、@types/node 22.19.1、undici-types 6.21.0 和 pkg-prebuilds 1.1.0（MIT），版本及完整性记录在 [pnpm-lock.yaml](pnpm-lock.yaml)。Windows SDK、Visual Studio、Python、pnpm 和网易云客户端均由本机提供。未捆绑客户端、歌曲或歌词。
 
 ## 公开发布前的核对项
 

@@ -1,0 +1,3 @@
+# The build verifies and loads the shipped Windows x64 binary directly.
+allowBuilds:
+  node-hid: false

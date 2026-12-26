@@ -8,11 +8,27 @@ import { gsmtc } from '../providers/gsmtc'
 import { loadGsm, loadHid, root, snapshot } from './native'
 import { synchronizer } from './sync'
 
+const help = `网易云音乐 → Halo PixelBar 歌词同步
+用法  pnpm start [命令] [--consent]
+
+  start                  开始同步（默认），输入 q 并回车或按 Ctrl+C 退出并恢复原屏
+  status                 检查插件、媒体会话和音箱屏幕状态
+  recover                异常退出后，连接原音箱并根据快照恢复原屏
+  help, --help, -h       显示此帮助
+
+插件管理前请从系统托盘完全退出网易云音乐，阅读 README 后用 --consent 确认变更。
+  install --consent      安装 BetterNCM 和 InfLink-rs，设置用户级插件路径
+  repair --consent       补回本项目缺失的组件或配置
+  uninstall --consent    移除本项目安装的组件和设置的用户级插件路径
+
+卸载前请勿移动项目目录或删除 .state/。`
+
 async function main() {
   const [cmd = 'start', flag] = process.argv.slice(2)
+  if (['help', '--help', '-h'].includes(cmd)) return console.log(help)
   if (cmd === 'install' || cmd === 'repair' || cmd === 'uninstall') return manage(root, cmd, flag)
   if (!['start', 'status', 'recover'].includes(cmd)) {
-    throw Error('可用命令 start | status | recover | install | repair | uninstall')
+    throw Error('未知命令，请运行 pnpm start help 查看用法')
   }
   const hid = loadHid()
   const screen = new Screen(snapshot, () => connect(hid))

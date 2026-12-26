@@ -8,7 +8,7 @@
 
 ## 构建
 
-使用官方 Windows x64 Node.js 22.24.0、pnpm 12.29.0、VS 2019 C++ x64 Build Tools、Windows SDK、Python 3.11，以及 Windows 自带的 curl 和 tar。在项目根目录执行。
+使用官方 Windows x64 Node.js 22.24.0、pnpm 12.29.0、VS 2019 或更高版本的 C++ x64 Build Tools、Windows SDK、Python 3.11，以及 Windows 自带的 curl 和 tar。在项目根目录执行。
 
 ~~~powershell
 # 本机 NVM 尚未激活时，仅为当前终端选择版本
@@ -22,6 +22,8 @@ pnpm.cmd run build
 pnpm 按锁文件安装依赖，跳过 `node-hid` 的安装脚本。构建脚本校验其 Windows x64 预编译模块，按需下载并校验 Node 头文件、`node.lib`、node-gyp 延迟加载源文件和两个插件包。已有资源哈希不符时停止。
 
 `pnpm.cmd run build` 会编译 `.build/gsm.node` 和 TypeScript，并运行离线回归测试。单独运行 `pnpm.cmd test` 需本地已有两个插件包。无需历史研究目录或上游源码仓库。
+
+每次推送到 GitHub 时，[CI](.github/workflows/ci.yml) 会在 Windows 上执行 `pnpm install --frozen-lockfile` 和 `pnpm build`。
 
 ## 使用
 

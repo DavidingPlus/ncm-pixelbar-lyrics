@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include "tray.h"
+#include "app_version.h"
 #include <tlhelp32.h>
 #include <node_api.h>
 #include <atomic>
@@ -63,7 +64,7 @@ void run(std::promise<bool> ready, bool installed) {
                 MessageBoxW(hwnd, logFile.c_str(), L"无法打开日志", MB_ICONERROR);
         }},
         {L"关于", 0, 0, [](tray_menu*) {
-            MessageBoxW(hwnd, L"NCM PixelBar Lyrics  0.1.0\n网易云音乐 → 花再 Halo PixelBar\n\nBetterNCM 1.3.3 · InfLink-rs 3.4.1\n本地体验版，仅供个人验证。", title, MB_ICONINFORMATION);
+            MessageBoxW(hwnd, L"NCM PixelBar Lyrics  " APP_VERSION L"\n网易云音乐 → 花再 Halo PixelBar\n\nBetterNCM 1.3.3 · InfLink-rs 3.4.1\n本地体验版，仅供个人验证。", title, MB_ICONINFORMATION);
         }},
         {L"-"}, {L"退出并恢复原屏", 0, 0, [](tray_menu*) {
             if (!busy) { busy = true; pending = exitApp; }

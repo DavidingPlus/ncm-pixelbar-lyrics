@@ -1,11 +1,13 @@
 ﻿#define Name "NCM PixelBar Lyrics"
 #define Exe Name + ".exe"
+#define Version GetStringFileInfo(Stage + "\" + Exe, "ProductVersion")
 
 [Setup]
 AppId=NcmPixelBarLyrics
 AppName={#Name}
-AppVersion={#GetStringFileInfo(Portable + "\" + Exe, "ProductVersion")}
-AppVerName={#Name} {#GetStringFileInfo(Portable + "\" + Exe, "ProductVersion")}
+AppVersion={#Version}
+AppVerName={#Name} {#Version}
+VersionInfoVersion={#Version}.0
 DefaultDirName={localappdata}\Programs\{#Name}
 DisableDirPage=no
 DisableProgramGroupPage=yes
@@ -41,12 +43,12 @@ ButtonCancel=取消
 ButtonFinish=完成(&F)
 WizardSelectDir=选择安装目录
 SelectDirDesc=将 [name] 安装到哪个目录？
-SelectDirLabel3=请使用当前用户可写的本地目录。修复请保留原安装位置。
+SelectDirLabel3=请使用当前用户可写的本地目录。升级或修复请保留原安装位置。
 SelectDirBrowseLabel=点击“浏览”更改目录，点击“下一步”继续。
 DiskSpaceMBLabel=至少需要 [mb] MB 可用空间。
 WizardReady=准备安装
 ReadyLabel1=请先从系统托盘完全退出网易云音乐。安装程序会安全退出本目录的歌词工具。
-ReadyLabel2a=点击“安装”即同意在网易云目录添加 msimg32.dll，部署 BetterNCM 1.3.3、InfLink-rs 3.4.1 和启动插件，设置用户级 BETTERNCM_PROFILE。中文路径将使用目录联接。第三方代码会在播放器内运行。
+ReadyLabel2a=点击“安装”即同意在网易云目录添加 msimg32.dll，部署 BetterNCM 1.3.3、InfLink-rs 3.4.1 和启动插件，设置用户级 BETTERNCM_PROFILE。中文路径将使用目录联接。升级时沿用正常的组件和配置。第三方代码会在播放器内运行。
 ReadyMemoDir=安装目录
 WizardInstalling=正在安装
 WizardPreparing=正在准备安装
@@ -67,7 +69,7 @@ StatusUninstalling=正在卸载 %1…
 UninstalledAll=已卸载 %1。
 
 [Files]
-Source: "{#Portable}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [UninstallDelete]
 Type: files; Name: "{app}\.state\run.log"
@@ -109,7 +111,7 @@ begin
   Created := not DirExists(Target);
   if not Fresh then begin
     if CompareText(Previous, Target) <> 0 then
-      Result := '请在原目录修复，或先卸载已安装的版本。';
+      Result := '请在原目录升级或修复，或先卸载已安装的版本。';
   end else if not Created then begin
     if FindFirst(Target + '\*', Entry) then try
       repeat

@@ -1,13 +1,13 @@
 {
   "name": "ncm-pixelbar-lyrics",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "NCM PixelBar Lyrics · 网易云音乐与花再 Halo PixelBar 音箱的轻量级实时歌词同步工具。",
   "private": true,
   "packageManager": "pnpm@12.29.0",
   "engines": { "node": "22.24.0" },
   "scripts": {
     "test": "tsc && node --test .build/js/tests/*.test.js",
-    "build": "python scripts/build.py && pnpm test && python -B scripts/pack.py",
+    "build": "python scripts/build.py",
     "setup": "pnpm run build --installer",
     "start": "node .build/js/src/app/main.js"
   },

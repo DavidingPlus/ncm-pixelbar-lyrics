@@ -24,7 +24,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
     if (GetFileAttributesW(entry.c_str()) == INVALID_FILE_ATTRIBUTES ||
         !CreateProcessW(runtime.c_str(), command.data(), nullptr, nullptr, *args != 0,
                         DETACHED_PROCESS, nullptr, root.c_str(), &startup, &child)) {
-        MessageBoxW(nullptr, L"无法启动程序，请完整解压发行包后重试。", L"NCM PixelBar Lyrics", MB_ICONERROR);
+        MessageBoxW(nullptr, L"无法启动程序，请重新运行安装包修复。", L"NCM PixelBar Lyrics", MB_ICONERROR);
         return 1;
     }
     CloseHandle(child.hThread);

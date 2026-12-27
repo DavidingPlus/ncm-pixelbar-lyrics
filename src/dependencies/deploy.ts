@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import { dirname, join } from 'node:path'
+import { getRawAsset, isSea } from 'node:sea'
 import pins from './pins.json'
 
 export const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex').toUpperCase()
 
-function exists(path: string, directory = false) {
+export function exists(path: string, directory = false) {
   const st = fs.lstatSync(path, { throwIfNoEntry: false })
   if (!st) return false
   assert(!st.isSymbolicLink() && (directory ? st.isDirectory() : st.isFile() && st.nlink === 1),
@@ -15,7 +16,7 @@ function exists(path: string, directory = false) {
 }
 
 type Setting = { read(): string, set(value: string): void }
-type Action = 'install' | 'repair' | 'uninstall'
+export type Action = 'install' | 'repair' | 'uninstall'
 
 export function deployment(app: string, root: string, setting: Setting) {
   const state = join(root, '.state')
@@ -120,7 +121,7 @@ export function deployment(app: string, root: string, setting: Setting) {
           assert(status !== 'absent', '安装时出现同名文件')
           continue
         }
-        const bytes = fs.readFileSync(join(root, 'plugins', name))
+        const bytes = isSea() ? Buffer.from(getRawAsset(name)) : fs.readFileSync(join(root, 'plugins', name))
         assert.equal(sha(bytes), hash, '发行文件校验失败 ' + name)
         create(file, bytes)
       }

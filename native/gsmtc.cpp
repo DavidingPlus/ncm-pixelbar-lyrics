@@ -60,10 +60,11 @@ struct Watch {
     }
 };
 struct Reader {
-    Manager manager=result(Manager::RequestAsync());
+    Manager manager{nullptr};
     int next=0;
     std::vector<std::shared_ptr<Watch>> sessions;
     hstring snapshot() {
+        if (!manager) manager=result(Manager::RequestAsync());
         JsonArray rows;
         decltype(sessions) live;
         for(auto s:manager.GetSessions()) {
@@ -101,12 +102,15 @@ napi_value invoke(napi_env env,napi_callback_info call){
     }
 }
 
+bool bindWindows(napi_env env, napi_value fn);
+
 NAPI_MODULE_INIT(){
     try {
         init_apartment(apartment_type::multi_threaded);
         auto p=std::make_unique<Reader>();
         napi_value fn{};
         if(napi_create_function(env,"gsm",NAPI_AUTO_LENGTH,invoke,p.get(),&fn)!=napi_ok ||
+           !bindWindows(env,fn) ||
            napi_add_env_cleanup_hook(env,[](void* ptr){ delete static_cast<Reader*>(ptr); uninit_apartment(); },p.get())!=napi_ok)
             throw hresult_error(E_FAIL);
         p.release();

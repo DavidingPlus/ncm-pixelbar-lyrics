@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ !github.event.deleted }}
+    runs-on: windows-2025
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Validate build version
+        run: |
+          $version = python scripts/build.py --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "INSTALLER=NCM-PixelBar-Lyrics-$version-x64.exe" >> $env:GITHUB_ENV
+      - run: python -B -m unittest discover -s tests
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare Inno Setup 6.7.4
+        run: |
+          $exe = "$env:RUNNER_TEMP\innosetup-6.7.4.exe"
+          $dir = "$env:RUNNER_TEMP\InnoSetup"
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe -OutFile $exe
+          if ((Get-FileHash $exe).Hash -ne 'a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c') {
+            throw 'Inno Setup SHA-256 mismatch'
+          }
+          $argsList = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER', '/NORESTART', '/NOICONS', "/DIR=`"$dir`""
+          $process = Start-Process $exe -ArgumentList $argsList -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode) { exit $process.ExitCode }
+          "ISCC=$dir\ISCC.exe" >> $env:GITHUB_ENV
+      - name: Build, test and verify installer
+        run: pnpm run setup
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: |
+            dist/${{ env.INSTALLER }}
+            dist/${{ env.INSTALLER }}.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
+      - name: Verify release assets and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $exe = "NCM-PixelBar-Lyrics-$version-x64.exe"
+          if ((Get-Item $exe).VersionInfo.ProductVersion.Trim() -cne $version) {
+            throw 'Installer version does not match the tag'
+          }
+          if ((Get-Content "$exe.sha256" -Raw).TrimEnd() -cne "$((Get-FileHash $exe).Hash)  $exe") {
+            throw 'Installer SHA-256 mismatch'
+          }
+          gh release create $env:GITHUB_REF_NAME $exe "$exe.sha256" --repo $env:GITHUB_REPOSITORY `
+            --verify-tag --title $env:GITHUB_REF_NAME --generate-notes --notes 'Windows x64 安装包未签名。请在安装前核对 SHA-256。'

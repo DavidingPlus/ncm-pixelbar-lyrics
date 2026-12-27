@@ -1,21 +1,22 @@
 name: Build
 
-on: push
+on:
+  push:
+    branches: ['**']
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: windows-latest
+    if: ${{ !github.event.deleted }}
+    runs-on: windows-2025
+    env:
+      PYTHONUTF8: '1'
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version-file: package.json
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: pnpm install --frozen-lockfile
       - run: pnpm build

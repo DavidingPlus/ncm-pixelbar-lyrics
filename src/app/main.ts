@@ -22,7 +22,7 @@ const help = `NCM PixelBar Lyrics · 网易云音乐 → Halo PixelBar 歌词同
   repair --consent       补回本项目缺失的组件或配置
   uninstall --consent    移除本项目安装的组件和设置的用户级插件路径
 
-卸载前请勿移动项目目录或删除 .state/。`
+移动目录时请保留 .state/，先退出网易云和本工具，移动后修复插件。`
 
 async function main() {
   const [cmd = 'start', flag] = process.argv.slice(2)

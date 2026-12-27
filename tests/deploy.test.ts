@@ -24,11 +24,12 @@ function fixture(t: TestContext) {
       this.value = value
     }
   }
-  const manager = deployment(app, folder, setting)
+  const junction = join(folder, 'NCM PixelBar Lyrics.profile')
+  const manager = deployment(app, folder, setting, junction)
   const dll = join(app, 'msimg32.dll')
   const plugin = join(manager.profile, 'plugins/InfLink-rs.plugin')
   const record = join(folder, '.state/owner.json')
-  return { ...manager, folder, packages, dll, plugin, record, setting }
+  return { ...manager, folder, app, packages, dll, plugin, record, setting, junction }
 }
 
 test('no mutation without explicit consent', () => {
@@ -89,6 +90,48 @@ test('unknown ownership, plugin, changed file and link conflicts fail closed', t
   assert(fs.existsSync(f.dll))
   fs.writeFileSync(f.record, '{}')
   assert.throws(() => f.apply('repair'), /安装记录/)
+})
+
+test('repair rebinds a moved profile, never a copy or a conflicting setting', t => {
+  const f = fixture(t)
+  f.apply('install')
+  const target = join(f.folder, '移动 后')
+  const state = join(f.folder, '.state')
+  fs.mkdirSync(target)
+  fs.renameSync(state, join(target, '.state'))
+  const moved = deployment(f.app, target, f.setting, f.junction)
+  fs.mkdirSync(state)
+  assert.throws(() => moved.apply('repair'), /原目录/)
+  fs.rmdirSync(state)
+  f.setting.value = 'other'
+  assert.throws(() => moved.apply('repair'), /BETTERNCM_PROFILE/)
+  f.setting.value = f.profile
+  assert.equal(moved.inspect(), 'incomplete')
+  f.setting.fail = true
+  assert.throws(() => moved.apply('repair'), /setting failed/)
+  assert.equal(moved.inspect(), 'incomplete')
+  f.setting.fail = false
+  const conflict = join(target, '.state/owner.json.new')
+  fs.writeFileSync(conflict, 'user')
+  assert.throws(() => moved.apply('repair'), /EEXIST/)
+  assert.equal(f.setting.value, f.profile)
+  assert(!fs.existsSync(f.junction))
+  assert.equal(fs.readFileSync(conflict, 'utf8'), 'user')
+  fs.unlinkSync(conflict)
+  moved.apply('repair')
+  assert.equal(f.setting.value, f.junction)
+  assert.equal(fs.readlinkSync(f.junction), moved.profile)
+  assert.equal(moved.inspect(), 'installed')
+  fs.rmdirSync(f.junction)
+  assert.equal(moved.inspect(), 'incomplete')
+  fs.symlinkSync(f.app, f.junction, 'junction')
+  assert.throws(() => moved.apply('uninstall'), /别名已改变/)
+  assert.equal(fs.readlinkSync(f.junction), f.app)
+  fs.rmdirSync(f.junction)
+  moved.apply('repair')
+  moved.apply('uninstall')
+  assert.equal(f.setting.value, '')
+  assert(!fs.lstatSync(f.junction, { throwIfNoEntry: false }))
 })
 
 test('failed configuration, first package and loader roll back a fresh install', t => {

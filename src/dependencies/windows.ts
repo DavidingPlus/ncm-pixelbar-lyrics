@@ -35,8 +35,10 @@ export function plugins(root: string) {
   const app = detect()
   assert(!process.env.BETTERNCM_DISABLED_FLAG, 'BetterNCM 已禁用')
   const win = loadGsm()
-  const manager = deployment(app, root, { read: win.regRead, set: win.setProfile })
-  assert(!process.env.BETTERNCM_PROFILE || process.env.BETTERNCM_PROFILE === manager.profile,
+  const manager = deployment(app, root, { read: win.regRead, set: win.setProfile },
+    join(process.env.LOCALAPPDATA!, 'NCM PixelBar Lyrics.profile'))
+  assert(!process.env.BETTERNCM_PROFILE || process.env.BETTERNCM_PROFILE === manager.profile
+    || process.env.BETTERNCM_PROFILE === win.regRead(),
     '当前进程已有其他 BETTERNCM_PROFILE')
   assert(!fs.existsSync('C:\\betterncm'), '检测到既有默认配置目录，拒绝接管')
   return manager
@@ -45,12 +47,12 @@ export function plugins(root: string) {
 export function manage(root: string, cmd: Action, consent?: string) {
   assert.equal(consent, '--consent', '请先阅读 README 并明确传入 --consent')
   const manager = plugins(root)
-  assert(/^[D-Z]:\\[\x20-\x7e]+$/i.test(manager.profile), '仅接受非系统盘的本地 ASCII 项目路径')
+  assert(/^[A-Z]:\\/i.test(manager.profile), '仅接受本地驱动器路径')
   const win = loadGsm()
   win.ensureStopped()
   manager.apply(cmd)
   if (cmd === 'uninstall') delete process.env.BETTERNCM_PROFILE
-  else process.env.BETTERNCM_PROFILE = manager.profile
+  else process.env.BETTERNCM_PROFILE = win.regRead()
   win.broadcast()
   const result = cmd === 'uninstall' ? '已卸载本项目插件并移除用户级插件路径'
     : '插件已就绪。请从原快捷方式打开网易云音乐。'

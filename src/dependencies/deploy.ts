@@ -17,17 +17,27 @@ export function exists(path: string, directory = false) {
 type Setting = { read(): string, set(value: string): void }
 export type Action = 'install' | 'repair' | 'uninstall'
 
-export function deployment(app: string, root: string, setting: Setting) {
+export function deployment(app: string, root: string, setting: Setting, junction: string) {
   const state = join(root, '.state')
   const profile = join(state, 'betterncm')
   const record = join(state, 'owner.json')
   const dll = join(app, 'msimg32.dll')
   const plugin = join(profile, 'plugins/InfLink-rs.plugin')
-  const owner = JSON.stringify({ app, profile, host: pins.host, loader: pins.loader, plugin: pins.plugin })
+  // BetterNCM 1.3.3 creates its directories but cannot unpack plugins via a non-ASCII path.
+  const link = (path: string) => /[^\x20-\x7e]/.test(path) ? junction : undefined
+  const owner = (profile: string) => JSON.stringify({ app, profile, junction: link(profile),
+    host: pins.host, loader: pins.loader, plugin: pins.plugin })
   const generated = Object.entries(pins.generated).map(([name, hash]) => [join(profile, name), hash])
   const files = [[dll, pins.loader], [plugin, pins.plugin], ...generated]
   const dirs = [...new Set([profile, dirname(plugin), join(profile, 'plugins_runtime'),
     ...generated.map(([file]) => dirname(file))])]
+
+  function linkedProfile() {
+    const entry = fs.lstatSync(junction, { throwIfNoEntry: false })
+    if (!entry) return ''
+    assert(entry.isSymbolicLink(), '插件路径别名已被占用')
+    return fs.readlinkSync(junction)
+  }
 
   function inspect() {
     assert(exists(app, true), '网易云目录不存在')
@@ -36,10 +46,20 @@ export function deployment(app: string, root: string, setting: Setting) {
     const env = setting.read()
     if (!exists(record)) {
       assert(!env && !exists(dll) && !exists(profile, true), '已有加载器、配置或环境变量，缺少本项目归属记录')
-      return 'absent'
+      if (link(profile)) assert(!linkedProfile(), '插件路径别名已被占用')
+      return { status: 'absent', previous: '', env }
     }
-    assert.equal(fs.readFileSync(record, 'utf8'), owner, '安装记录与当前客户端或项目目录不匹配')
-    assert(!env || env === profile, 'BETTERNCM_PROFILE 已改变')
+    const saved = fs.readFileSync(record, 'utf8')
+    const previous: unknown = JSON.parse(saved)?.profile
+    assert(typeof previous === 'string' && saved === owner(previous), '安装记录与当前客户端或项目目录不匹配')
+    assert(!env || env === (link(previous) ?? previous), 'BETTERNCM_PROFILE 已改变')
+    // A moved installation can be repaired only when the original state is gone.
+    if (previous !== profile) {
+      assert(env && /^[a-z]:\\.*\\\.state\\betterncm$/i.test(previous) && !exists(dirname(previous), true),
+        '原目录仍存在或 BETTERNCM_PROFILE 已改变')
+    }
+    const target = link(previous) ? linkedProfile() : ''
+    assert(!target || target === previous, '插件路径别名已改变')
     for (const dir of dirs.slice(1)) {
       if (!fs.existsSync(dir)) continue
       for (const name of fs.readdirSync(dir)) {
@@ -50,11 +70,13 @@ export function deployment(app: string, root: string, setting: Setting) {
     for (const [file, hash] of files) {
       if (exists(file)) assert.equal(sha(fs.readFileSync(file)), hash, '文件已变化，拒绝操作 ' + file)
     }
-    return env && fs.existsSync(dll) && fs.existsSync(plugin) ? 'installed' : 'incomplete'
+    const ready = env && previous === profile && (!link(profile) || target === profile)
+    const status = ready && fs.existsSync(dll) && fs.existsSync(plugin) ? 'installed' : 'incomplete'
+    return { status, previous, env }
   }
 
   function apply(action: Action) {
-    const status = inspect()
+    const { status, previous, env } = inspect()
     if (action === 'install' && status === 'installed') return
     if (action === 'install') assert.equal(status, 'absent', '缺少已安装的组件，请执行 repair')
     else assert.notEqual(status, 'absent', '没有本项目的安装记录')
@@ -77,11 +99,24 @@ export function deployment(app: string, root: string, setting: Setting) {
       })
       assert(fs.readFileSync(file).equals(data), '落盘校验失败 ' + file)
     }
-    function configure(value: string) {
-      const old = setting.read()
-      if (old === value) return
-      assert(old === (value ? '' : profile), '环境变量冲突')
-      undo.push(() => { if (setting.read() === value) setting.set(old) })
+    function configure(path: string) {
+      assert(setting.read() === env, '环境变量冲突')
+      const value = link(path) ?? path
+      if (link(previous) && previous !== path && linkedProfile()) {
+        assert.equal(linkedProfile(), previous, '插件路径别名已改变')
+        fs.rmdirSync(junction)
+        undo.push(() => fs.symlinkSync(previous, junction, 'junction'))
+      }
+      if (link(path) && (previous !== path || !linkedProfile())) {
+        assert(!link(junction), '插件路径别名需要英文路径')
+        fs.symlinkSync(path, junction, 'junction')
+        undo.push(() => {
+          assert.equal(linkedProfile(), path)
+          fs.rmdirSync(junction)
+        })
+      }
+      if (env === value) return
+      undo.push(() => { if (setting.read() === value) setting.set(env) })
       setting.set(value)
       assert.equal(setting.read(), value, '用户插件目录设置失败')
     }
@@ -103,7 +138,7 @@ export function deployment(app: string, root: string, setting: Setting) {
           }
         }
         assert(files.every(([file]) => !exists(file)), '仍有组件，已中止卸载')
-        assert.equal(fs.readFileSync(record, 'utf8'), owner)
+        assert.equal(fs.readFileSync(record, 'utf8'), owner(previous))
         fs.unlinkSync(record)
         return
       }
@@ -113,7 +148,7 @@ export function deployment(app: string, root: string, setting: Setting) {
         fs.mkdirSync(dir)
         undo.push(() => fs.rmdirSync(dir))
       }
-      if (status === 'absent') create(record, Buffer.from(owner))
+      if (status === 'absent') create(record, Buffer.from(owner(profile)))
       configure(profile)
       for (const [file, name, hash] of packageFiles) {
         if (exists(file)) {
@@ -124,7 +159,18 @@ export function deployment(app: string, root: string, setting: Setting) {
         assert.equal(sha(bytes), hash, '发行文件校验失败 ' + name)
         create(file, bytes)
       }
-      assert.equal(inspect(), 'installed', '安装结果不完整')
+      if (previous && previous !== profile) {
+        const next = record + '.new'
+        create(next, Buffer.from(owner(profile)))
+        assert.equal(fs.readFileSync(record, 'utf8'), owner(previous))
+        fs.renameSync(next, record)
+        undo.pop()
+        undo.push(() => {
+          assert.equal(fs.readFileSync(record, 'utf8'), owner(profile))
+          fs.writeFileSync(record, owner(previous), { flush: true })
+        })
+      }
+      assert.equal(inspect().status, 'installed', '安装结果不完整')
     } catch (e) {
       for (const restore of undo.reverse()) {
         try { restore() } catch (error) {
@@ -134,5 +180,5 @@ export function deployment(app: string, root: string, setting: Setting) {
       throw e
     }
   }
-  return { inspect, apply, profile }
+  return { inspect: () => inspect().status, apply, profile }
 }

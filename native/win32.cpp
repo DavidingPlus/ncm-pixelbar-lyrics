@@ -33,8 +33,9 @@ std::wstring message, kind;
 void confirm(int action) {
     std::wstring prompt = std::wstring(actions[action]) + L"？\n\nBetterNCM 1.3.3 + InfLink-rs 3.4.1\n";
     prompt += action == uninstall ?
-        L"移除本工具安装的组件及用户级 BETTERNCM_PROFILE，保留其他文件。" :
-        L"在网易云目录添加 msimg32.dll，使用程序旁的 .state\\betterncm 作为用户级 BETTERNCM_PROFILE。第三方插件将在播放器内运行。";
+        L"移除本工具安装的组件、目录联接及用户级 BETTERNCM_PROFILE，保留其他文件。" :
+        L"在网易云目录添加 msimg32.dll，设置用户级 BETTERNCM_PROFILE 指向程序旁的 .state\\betterncm。"
+        L"路径含中文等非 ASCII 字符时，会在 %LOCALAPPDATA% 创建目录联接。第三方插件将在播放器内运行。";
     prompt += L"\n\n请先从托盘完全退出网易云音乐。";
     if (MessageBoxW(hwnd, prompt.c_str(), title, MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_SETFOREGROUND) == IDYES) {
         busy = true;

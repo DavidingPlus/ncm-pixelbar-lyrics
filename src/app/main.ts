@@ -28,7 +28,7 @@ const help = `NCM PixelBar Lyrics · 网易云音乐 → Halo PixelBar 歌词同
   repair --consent       补回本项目缺失的组件或配置
   uninstall --consent    移除本项目安装的组件和设置的用户级插件路径
 
-移动目录时请保留 .state/，先退出网易云和本工具，移动后修复插件。`
+安装版请在原目录运行安装包升级或修复，通过 Windows 已安装的应用卸载。`
 
 async function main() {
   const [cmd = 'start', flag] = process.argv.slice(automatic ? 3 : 2)
@@ -44,7 +44,10 @@ async function main() {
     win.stopTray(join(target, 'runtime/NCM PixelBar Lyrics.exe'))
     win.lock()
     const status = plugins(target).inspect()
-    if (cmd === 'setup') return manage(target, status === 'absent' ? 'install' : 'repair', flag)
+    if (cmd === 'setup') {
+      if (status === 'installed') return
+      return manage(target, status === 'absent' ? 'install' : 'repair', flag)
+    }
     const pending = join(target, '.state/screen.json')
     if (exists(pending)) new Screen(pending, () => connect(loadHid())).recover()
     if (status !== 'absent') return manage(target, 'uninstall', flag)

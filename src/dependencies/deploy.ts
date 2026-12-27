@@ -87,7 +87,8 @@ export function deployment(app: string, root: string, setting: Setting, junction
     assert(!target || target === previous, '插件路径别名已改变')
     const owned = [...required(previous), ...generated]
     for (const dir of dirs.slice(1)) {
-      if (!fs.existsSync(dir)) continue
+      // 共享目录可有其他插件，仅检查本工具管理的插件子目录内的额外文件。
+      if (dirname(dir) === profile || !fs.existsSync(dir)) continue
       for (const name of fs.readdirSync(dir)) {
         const path = join(dir, name)
         assert(dirs.includes(path) || owned.some(([file]) => file === path), '发现未知插件或缓存 ' + path)

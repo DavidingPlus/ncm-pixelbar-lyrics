@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as fs from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import test, { TestContext } from 'node:test'
 import { root } from '../src/app/native'
@@ -114,7 +114,30 @@ test('pinned packages, idempotent installation, repair missing files and remove 
   assert.equal(f.setting.value, '')
 })
 
-test('unknown ownership, plugin, changed file and link conflicts fail closed', t => {
+test('other plugins and settings survive inspection, repair and uninstall', t => {
+  const f = fixture(t)
+  f.apply('install')
+  const userFiles = ['config.json', 'plugins/other.plugin', 'plugins_dev/Other/manifest.json',
+    'plugins_runtime/Other/index.js'].map(name => join(f.profile, name))
+  for (const file of userFiles) {
+    fs.mkdirSync(dirname(file), { recursive: true })
+    fs.writeFileSync(file, 'user')
+  }
+  const stamps = () => [f.dll, f.plugin].map(file => fs.statSync(file, { bigint: true }).mtimeNs)
+  const before = stamps()
+  assert.equal(f.inspect(), 'installed')
+  f.apply('repair')
+  assert.deepEqual(stamps(), before)
+  fs.unlinkSync(f.plugin)
+  f.apply('repair')
+  assert.equal(f.inspect(), 'installed')
+  f.apply('uninstall')
+  for (const file of userFiles) assert.equal(fs.readFileSync(file, 'utf8'), 'user')
+  assert(!fs.existsSync(f.dll) && !fs.existsSync(f.plugin) && !fs.existsSync(f.record))
+  assert.equal(f.setting.value, '')
+})
+
+test('unknown ownership, foreign files in managed plugins, changes and links fail closed', t => {
   const f = fixture(t)
   fs.writeFileSync(f.dll, 'user')
   assert.throws(() => f.apply('install'), /归属/)
@@ -124,7 +147,7 @@ test('unknown ownership, plugin, changed file and link conflicts fail closed', t
   assert.throws(() => f.apply('install'), /归属/)
   f.setting.value = ''
   f.apply('install')
-  const extra = join(f.profile, 'plugins/other.plugin')
+  const extra = join(f.profile, 'plugins_dev/NcmPixelBarLyrics/other.js')
   fs.writeFileSync(extra, 'user')
   assert.throws(() => f.apply('repair'), /未知插件/)
   fs.unlinkSync(extra)

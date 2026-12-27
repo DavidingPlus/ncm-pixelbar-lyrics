@@ -40,7 +40,7 @@ interface Windows {
   broadcast(): void
   ensureStopped(): void
   openTray(log: string): void
-  update(text: string, device: string, player: string, plugin: string): void
+  update(text: string, device: string, player: string, plugin: string, syncing: boolean): void
   command(): Action | 'exit' | ''
   notify(message: string, type: 'error' | 'info' | 'install'): void
   closeTray(): void

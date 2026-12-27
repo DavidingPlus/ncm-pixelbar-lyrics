@@ -1,6 +1,6 @@
 // zserge/tray 8dd1358b92562faf7c032cf5362fa97cbc7e13e9, Windows backend only.
 // Copyright (c) 2017 Serge Zaitsev. MIT, see ../licenses/tray.txt.
-// Local changes: UTF-16, C++17 initialization, tooltip, taskbar recreation and cleanup.
+// Local changes: UTF-16, C++17 initialization, tooltip, menu styling, taskbar recreation and cleanup.
 #ifndef TRAY_H
 #define TRAY_H
 
@@ -12,6 +12,8 @@ struct tray {
   struct tray_menu *menu;
 };
 
+enum class TrayRow { command, title, status, syncing, device, player, separator, exit };
+
 struct tray_menu {
   const wchar_t *text;
   int disabled;
@@ -21,6 +23,7 @@ struct tray_menu {
   void *context;
 
   struct tray_menu *submenu;
+  TrayRow row;
 };
 
 static void tray_update(struct tray *tray);
@@ -28,6 +31,7 @@ static void tray_update(struct tray *tray);
 #include <windows.h>
 
 #include <shellapi.h>
+#include "tray_style.h"
 
 #define WM_TRAY_CALLBACK_MESSAGE (WM_USER + 1)
 #define WC_TRAY_CLASS_NAME L"NcmPixelBarLyrics.Tray"
@@ -38,6 +42,10 @@ static NOTIFYICONDATA nid;
 static HWND hwnd;
 static HMENU hmenu = NULL;
 static UINT taskbar_created;
+static TrayStyle style;
+static tray_menu *items;
+
+static void _tray_rebuild_menu();
 
 static LRESULT CALLBACK _tray_wnd_proc(HWND hwnd, UINT msg, WPARAM wparam,
                                        LPARAM lparam) {
@@ -46,6 +54,21 @@ static LRESULT CALLBACK _tray_wnd_proc(HWND hwnd, UINT msg, WPARAM wparam,
     return 0;
   }
   switch (msg) {
+  case WM_SETTINGCHANGE:
+    style.stale = true;
+    break;
+  case WM_MEASUREITEM: {
+    auto &item = *reinterpret_cast<MEASUREITEMSTRUCT *>(lparam);
+    if (item.CtlType != ODT_MENU || !item.itemData) break;
+    style.measure(hwnd, item);
+    return TRUE;
+  }
+  case WM_DRAWITEM: {
+    auto &item = *reinterpret_cast<DRAWITEMSTRUCT *>(lparam);
+    if (item.CtlType != ODT_MENU || !item.itemData) break;
+    style.draw(item);
+    return TRUE;
+  }
   case WM_CLOSE:
     DestroyWindow(hwnd);
     return 0;
@@ -56,10 +79,18 @@ static LRESULT CALLBACK _tray_wnd_proc(HWND hwnd, UINT msg, WPARAM wparam,
     if (lparam == WM_LBUTTONUP || lparam == WM_RBUTTONUP) {
       POINT p;
       GetCursorPos(&p);
+      // Keep the hidden owner on the monitor where Windows will open the menu.
+      SetWindowPos(hwnd, NULL, p.x, p.y, 1, 1, SWP_NOACTIVATE | SWP_NOZORDER);
+      if (style.stale || style.dpi != GetDpiForWindow(hwnd)) _tray_rebuild_menu();
       SetForegroundWindow(hwnd);
+      // TrackPopupMenu creates the popup HWNDs internally, including the submenu.
+      HWINEVENTHOOK popup = style.font ? SetWinEventHook(EVENT_SYSTEM_MENUPOPUPSTART,
+          EVENT_SYSTEM_MENUPOPUPSTART, NULL, TrayStyle::roundPopup, GetCurrentProcessId(),
+          GetCurrentThreadId(), WINEVENT_OUTOFCONTEXT) : NULL;
       WORD cmd = TrackPopupMenu(hmenu, TPM_LEFTALIGN | TPM_RIGHTBUTTON |
                                            TPM_RETURNCMD | TPM_NONOTIFY,
                                 p.x, p.y, 0, hwnd, NULL);
+      if (popup) UnhookWinEvent(popup);
       SendMessage(hwnd, WM_COMMAND, cmd, 0);
       return 0;
     }
@@ -83,31 +114,22 @@ static LRESULT CALLBACK _tray_wnd_proc(HWND hwnd, UINT msg, WPARAM wparam,
 static HMENU _tray_menu(struct tray_menu *m, UINT *id) {
   HMENU hmenu = CreatePopupMenu();
   for (; m != NULL && m->text != NULL; m++, (*id)++) {
-    if (wcscmp(m->text, L"-") == 0) {
-      InsertMenu(hmenu, *id, MF_SEPARATOR, TRUE, L"");
-    } else {
-      MENUITEMINFO item;
-      memset(&item, 0, sizeof(item));
-      item.cbSize = sizeof(MENUITEMINFO);
-      item.fMask = MIIM_ID | MIIM_TYPE | MIIM_STATE | MIIM_DATA;
-      item.fType = 0;
-      item.fState = 0;
-      if (m->submenu != NULL) {
-        item.fMask = item.fMask | MIIM_SUBMENU;
-        item.hSubMenu = _tray_menu(m->submenu, id);
-      }
-      if (m->disabled) {
-        item.fState |= MFS_DISABLED;
-      }
-      if (m->checked) {
-        item.fState |= MFS_CHECKED;
-      }
-      item.wID = *id;
-      item.dwTypeData = const_cast<wchar_t *>(m->text);
-      item.dwItemData = (ULONG_PTR)m;
-
-      InsertMenuItem(hmenu, *id, TRUE, &item);
+    bool separator = wcscmp(m->text, L"-") == 0;
+    if (separator) m->row = TrayRow::separator;
+    MENUITEMINFO item{sizeof(MENUITEMINFO)};
+    item.fMask = MIIM_ID | MIIM_FTYPE | MIIM_STRING | MIIM_STATE | MIIM_DATA;
+    item.fType = style.font ? MFT_OWNERDRAW : MFT_STRING;
+    if (separator) item.fType |= MFT_SEPARATOR;
+    if (m->submenu != NULL) {
+      item.fMask |= MIIM_SUBMENU;
+      item.hSubMenu = _tray_menu(m->submenu, id);
     }
+    if (m->disabled) item.fState |= MFS_DISABLED;
+    if (m->checked) item.fState |= MFS_CHECKED;
+    item.wID = *id;
+    item.dwTypeData = const_cast<wchar_t *>(separator ? L"" : m->text);
+    item.dwItemData = (ULONG_PTR)m;
+    InsertMenuItem(hmenu, *id, TRUE, &item);
   }
   return hmenu;
 }
@@ -159,17 +181,22 @@ static int tray_loop(int blocking) {
   return 0;
 }
 
-static void tray_update(struct tray *tray) {
+static void _tray_rebuild_menu() {
+  style.configure(GetDpiForWindow(hwnd));
   HMENU prevmenu = hmenu;
   UINT id = ID_TRAY_FIRST;
-  hmenu = _tray_menu(tray->menu, &id);
+  hmenu = _tray_menu(items, &id);
   SendMessage(hwnd, WM_INITMENUPOPUP, (WPARAM)hmenu, 0);
-  wcsncpy_s(nid.szTip, tray->tip, _TRUNCATE);
-  Shell_NotifyIcon(NIM_MODIFY, &nid);
-
   if (prevmenu != NULL) {
     DestroyMenu(prevmenu);
   }
+}
+
+static void tray_update(struct tray *tray) {
+  items = tray->menu;
+  _tray_rebuild_menu();
+  wcsncpy_s(nid.szTip, tray->tip, _TRUNCATE);
+  Shell_NotifyIcon(NIM_MODIFY, &nid);
 }
 
 static void tray_exit() {
@@ -180,6 +207,7 @@ static void tray_exit() {
   if (hmenu != 0) {
     DestroyMenu(hmenu);
   }
+  if (style.font) DeleteObject(style.font);
   if (IsWindow(hwnd)) DestroyWindow(hwnd);
   UnregisterClass(WC_TRAY_CLASS_NAME, GetModuleHandle(NULL));
 }

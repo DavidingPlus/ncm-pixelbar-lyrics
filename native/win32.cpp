@@ -27,6 +27,7 @@ std::wstring logFile;
 std::mutex guard;
 struct Status {
     std::wstring text, device, player, plugin;
+    bool syncing = false;
 } status;
 std::wstring message, kind;
 
@@ -52,7 +53,7 @@ void run(std::promise<bool> ready) {
         {actions[uninstall], 1, 0, [](tray_menu*) { if (!busy) confirm(uninstall); }}, {}
     };
     tray_menu menu[] = {
-        {title, 1}, {L"● 正在检查", 1}, {L"-"}, {L"Halo PixelBar", 1}, {L"网易云音乐", 1}, {L"-"},
+        {title, 1}, {L"正在检查", 1}, {L"-"}, {L"Halo PixelBar", 1}, {L"网易云音乐", 1}, {L"-"},
         {L"插件管理", 0, 0, nullptr, nullptr, plugins},
         {L"查看运行日志", 0, 0, [](tray_menu*) {
             if (reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"open", logFile.c_str(), nullptr, nullptr, SW_SHOW)) <= 32)
@@ -65,6 +66,11 @@ void run(std::promise<bool> ready) {
             if (!busy) { busy = true; pending = exitApp; }
         }}, {}
     };
+    menu[0].row = TrayRow::title;
+    menu[1].row = TrayRow::status;
+    menu[3].row = TrayRow::device;
+    menu[4].row = TrayRow::player;
+    menu[10].row = TrayRow::exit;
     tray icon{exe, title, menu};
     if (tray_init(&icon) != 0) { ready.set_value(false); return; }
     ready.set_value(true);
@@ -84,7 +90,7 @@ void run(std::promise<bool> ready) {
         if (changed) {
             tip = std::wstring(title) + L"\n" + current.text + L"\n" + current.device + L"\n" + current.player;
             icon.tip = tip.c_str();
-            current.text.insert(0, L"● ");
+            menu[1].row = current.syncing ? TrayRow::syncing : TrayRow::status;
             menu[1].text = current.text.c_str();
             menu[3].text = current.device.c_str();
             menu[4].text = current.player.c_str();
@@ -153,6 +159,10 @@ napi_value openTray(napi_env env, napi_callback_info info) {
 
 napi_value update(napi_env env, napi_callback_info info) {
     Status s{arg(env, info), arg(env, info, 1), arg(env, info, 2), arg(env, info, 3)};
+    napi_value args[5];
+    size_t count = _countof(args);
+    napi_get_cb_info(env, info, &count, args, nullptr, nullptr);
+    if (count == 5) napi_get_value_bool(env, args[4], &s.syncing);
     { std::lock_guard lock(guard); status = std::move(s); }
     PostMessageW(hwnd, WM_NULL, 0, 0);
     return nullptr;

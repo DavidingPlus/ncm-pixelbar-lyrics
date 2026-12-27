@@ -123,7 +123,7 @@ export function openTray(screen: Screen, hid: ReturnType<typeof loadHid>) {
     const summary = [text, device, player, plugin].join(' / ')
     if (previous !== summary) {
       console.log(summary)
-      win.update(text, device, player, plugin)
+      win.update(text, device, player, plugin, text === syncing)
       previous = summary
     }
     return true

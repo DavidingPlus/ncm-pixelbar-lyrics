@@ -8,6 +8,7 @@ import { Screen } from '../devices/screen'
 import { loadGsm, loadHid, root, snapshot, state } from './native'
 
 const log = join(state, 'run.log')
+const syncing = '歌词同步中'
 type Installation = ReturnType<ReturnType<typeof plugins>['inspect']> | 'error'
 
 function startLog() {
@@ -30,13 +31,20 @@ export function label(plugin: Installation, pending: boolean, panel: Screen['sta
   if (plugin === 'incomplete') return '插件需要修复'
   if (plugin === 'absent') return '等待安装插件'
   if (!connected) return '等待连接音箱'
-  if (playback === 'playing') return '正在同步歌词'
+  if (playback === 'playing') return syncing
   if (playback === 'loading') return '正在获取歌词'
   if (playback === 'noLyrics') return '当前曲目没有时间轴歌词'
   if (playback === 'retry') return '歌词获取失败，等待重试'
   if (playback === 'paused') return '播放已暂停'
   if (playback === 'stopped') return '播放已停止'
   return '等待网易云音乐播放'
+}
+
+export function playerLabel(playback: string) {
+  if (playback === 'paused') return '已暂停'
+  if (playback === 'stopped') return '已停止'
+  if (['playing', 'loading', 'noLyrics', 'retry'].includes(playback)) return '正在播放'
+  return '无有效会话'
 }
 
 export function openTray(screen: Screen, hid: ReturnType<typeof loadHid>) {
@@ -111,7 +119,7 @@ export function openTray(screen: Screen, hid: ReturnType<typeof loadHid>) {
     }
     const text = label(plugin, pending, screen.status, connected, playback)
     const device = 'Halo PixelBar：' + (connected ? '已连接' : '未连接')
-    const player = '网易云音乐：' + (playback === 'waiting' ? '无有效会话' : '已连接')
+    const player = '网易云音乐：' + playerLabel(playback)
     const summary = [text, device, player, plugin].join(' / ')
     if (previous !== summary) {
       console.log(summary)

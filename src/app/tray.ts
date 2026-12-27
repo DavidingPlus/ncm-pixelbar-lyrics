@@ -1,7 +1,7 @@
 import { appendFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { format } from 'node:util'
-import { exists } from '../dependencies/deploy'
+import { Action, exists } from '../dependencies/deploy'
 import { manage, plugins } from '../dependencies/windows'
 import { panels } from '../devices/pixelbar'
 import { Screen } from '../devices/screen'
@@ -47,7 +47,7 @@ export function playerLabel(playback: string) {
   return '无有效会话'
 }
 
-export function openTray(screen: Screen, hid: ReturnType<typeof loadHid>) {
+export function openTray(screen: Screen, hid: ReturnType<typeof loadHid>, client: () => string, automatic: boolean) {
   const win = loadGsm()
   startLog()
   let plugin: Installation = 'error'
@@ -60,7 +60,7 @@ export function openTray(screen: Screen, hid: ReturnType<typeof loadHid>) {
 
   function inspect() {
     try {
-      plugin = plugins(root).inspect()
+      plugin = plugins(root, client()).inspect()
       console.log('插件状态', plugin)
       return plugin
     } catch (e) {
@@ -72,16 +72,14 @@ export function openTray(screen: Screen, hid: ReturnType<typeof loadHid>) {
   win.openTray(log)
   try {
     const initial = inspect()
-    if (initial === 'absent') win.notify('', 'install')
-    if (initial === 'incomplete') win.notify('插件不完整，请在托盘菜单中选择修复插件。', 'error')
+    if (initial === 'absent' && !automatic) win.notify('', 'install')
+    else if (initial === 'incomplete') win.notify('插件不完整，请在托盘菜单中选择修复插件。', 'error')
   } catch (e) {
     console.error(String(e))
     win.notify(String(e), 'error')
   }
 
-  return (poll: () => string) => {
-    const cmd = win.command()
-    if (cmd === 'exit') return false
+  return (poll: () => string, cmd: Action | '') => {
     if (cmd) {
       try {
         const result = manage(root, cmd, '--consent')
@@ -126,6 +124,5 @@ export function openTray(screen: Screen, hid: ReturnType<typeof loadHid>) {
       win.update(text, device, player, plugin, text === syncing)
       previous = summary
     }
-    return true
   }
 }

@@ -31,8 +31,7 @@ export function detect() {
   return app
 }
 
-export function plugins(root: string) {
-  const app = detect()
+export function plugins(root: string, app = detect()) {
   assert(!process.env.BETTERNCM_DISABLED_FLAG, 'BetterNCM 已禁用')
   const win = loadGsm()
   const manager = deployment(app, root, { read: win.regRead, set: win.setProfile },

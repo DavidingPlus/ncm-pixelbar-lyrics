@@ -1,13 +1,19 @@
 import { setTimeout as pause } from 'node:timers/promises'
-import { manage, plugins } from '../dependencies/windows'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { exists } from '../dependencies/deploy'
+import { detect, manage, plugins } from '../dependencies/windows'
 import { connect, supported } from '../devices/pixelbar'
 import { Screen, stableRead } from '../devices/screen'
 import { gsmtc } from '../providers/gsmtc'
-import { ensureState, loadGsm, loadHid, portable, root, snapshot } from './native'
+import { ensureState, loadGsm, loadHid, portable, root, snapshot, state } from './native'
 import { synchronizer } from './sync'
 import { openTray } from './tray'
 
-const gui = portable && process.argv.length === 2
+const automatic = portable && process.argv.length === 3 && process.argv[2] === '--auto'
+const gui = portable && (process.argv.length === 2 || automatic)
+const stopped = join(state, 'stopped')
+let playerClosed = false
 const usage = portable ? '"NCM PixelBar Lyrics.exe"' : 'pnpm start'
 const help = `NCM PixelBar Lyrics · 网易云音乐 → Halo PixelBar 歌词同步
 用法  ${usage} [命令] [--consent]
@@ -25,7 +31,7 @@ const help = `NCM PixelBar Lyrics · 网易云音乐 → Halo PixelBar 歌词同
 移动目录时请保留 .state/，先退出网易云和本工具，移动后修复插件。`
 
 async function main() {
-  const [cmd = 'start', flag] = process.argv.slice(2)
+  const [cmd = 'start', flag] = process.argv.slice(automatic ? 3 : 2)
   if (['help', '--help', '-h'].includes(cmd)) return console.log(help)
   if (cmd === 'install' || cmd === 'repair' || cmd === 'uninstall') {
     loadGsm().lock()
@@ -39,9 +45,14 @@ async function main() {
   const hid = loadHid()
   const screen = new Screen(snapshot, () => connect(hid))
   if (cmd === 'recover') return screen.recover()
+  let app: string | undefined
+  const client = () => app ??= detect()
+  const watch = () => win.watchPlayer(join(client(), 'cloudmusic.exe'))
+  let player = automatic ? watch() : ''
+  if (automatic && (!player || (exists(stopped) && readFileSync(stopped, 'utf8') === player))) return
   const read = gsmtc(win)
   if (!gui) {
-    const manager = plugins(root)
+    const manager = plugins(root, client())
     const installation = manager.inspect()
     console.log('BetterNCM 1.3.3 + InfLink-rs 3.4.1', installation, manager.profile)
     if (cmd === 'start') {
@@ -67,16 +78,35 @@ async function main() {
   const stop = () => { done = true }
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP'] as const) process.on(signal, stop)
   try {
-    const tray = gui ? openTray(screen, hid) : undefined
+    const tray = gui ? openTray(screen, hid, client, automatic) : undefined
+    let nextProbe = 0
+    if (player) console.log('已绑定网易云', player)
     if (!tray) {
       process.stdin.setEncoding('utf8')
       process.stdin.on('data', data => { if (String(data).trim().toLowerCase() === 'q') stop() })
       console.log('正在同步。输入 q 并回车或按 Ctrl+C 退出并恢复原屏')
     }
     while (!done) {
-      if (tray) {
-        if (!tray(sync.poll)) break
-      } else sync.poll()
+      if (!player && performance.now() >= nextProbe) {
+        player = watch()
+        nextProbe = performance.now() + 2000
+        if (player) console.log('已绑定网易云', player)
+      }
+      const action = win.command()
+      if (action === 'closed') {
+        playerClosed = true
+        console.log('网易云进程已退出')
+        break
+      }
+      if (action === 'exit') {
+        if (player) {
+          exists(stopped)
+          writeFileSync(stopped, player, { flush: true })
+        }
+        break
+      }
+      if (tray) tray(sync.poll, action)
+      else sync.poll()
       await pause(80)
     }
   } finally {
@@ -94,5 +124,5 @@ async function main() {
 main().catch(e => {
   console.error(e.message)
   process.exitCode = 1
-  if (gui) loadGsm().notify(e.message, 'error')
+  if (gui && !automatic && !playerClosed) loadGsm().notify(e.message, 'error')
 })

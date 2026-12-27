@@ -19,6 +19,8 @@ const wchar_t* actions[] = {L"", L"安装插件", L"修复插件", L"卸载插�
 const wchar_t* commands[] = {L"", L"install", L"repair", L"uninstall", L"exit"};
 
 HANDLE instance;
+HANDLE player, playerWait;
+std::atomic<bool> playerClosed{false};
 std::thread ui;
 std::atomic<int> pending{none};
 std::atomic<bool> stopping{false};
@@ -45,6 +47,7 @@ void confirm(int action) {
 }
 
 void run(std::promise<bool> ready) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     wchar_t exe[32768];
     GetModuleFileNameW(nullptr, exe, _countof(exe));
     tray_menu plugins[] = {
@@ -112,7 +115,12 @@ void run(std::promise<bool> ready) {
 void closeTray() {
     if (!ui.joinable()) return;
     stopping = true;
-    if (hwnd) PostMessageW(hwnd, WM_NULL, 0, 0);
+    if (hwnd) {
+        PostMessageW(hwnd, WM_CANCELMODE, 0, 0);
+        HWND popup = GetLastActivePopup(hwnd);
+        if (popup && popup != hwnd) PostMessageW(popup, WM_CLOSE, 0, 0);
+        PostMessageW(hwnd, WM_NULL, 0, 0);
+    }
     ui.join();
 }
 
@@ -208,6 +216,43 @@ napi_value broadcast(napi_env env, napi_callback_info) {
     return nullptr;
 }
 
+bool imageMatches(HANDLE process, const std::wstring& expected) {
+    wchar_t path[32768];
+    DWORD size = _countof(path);
+    if (!QueryFullProcessImageNameW(process, 0, path, &size)) return false;
+    if (!_wcsicmp(path, expected.c_str())) return true;
+    // Explorer may have launched the client through Scoop's "current" junction.
+    HANDLE file = CreateFileW(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                              nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    size = GetFinalPathNameByHandleW(file, path, _countof(path), FILE_NAME_NORMALIZED);
+    CloseHandle(file);
+    return size > 4 && size < _countof(path) && !_wcsicmp(path + 4, expected.c_str());
+}
+
+void CALLBACK onPlayerExit(void*, BOOLEAN) { playerClosed = true; }
+
+napi_value watchPlayer(napi_env env, napi_callback_info info) {
+    if (player) return fail(env, "已绑定网易云进程");
+    // The main window survives minimization and tray hiding. Wait on its process, not the HWND.
+    HWND main = FindWindowW(L"OrpheusBrowserHost", nullptr);
+    DWORD pid{};
+    if (!main || !GetWindowThreadProcessId(main, &pid)) return string(env, L"");
+    HANDLE h = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!h) return string(env, L"");
+    if (!imageMatches(h, arg(env, info))) {
+        CloseHandle(h);
+        return string(env, L"");
+    }
+    player = h;
+    FILETIME created, ended, kernel, user;
+    if (!GetProcessTimes(h, &created, &ended, &kernel, &user) ||
+        !RegisterWaitForSingleObject(&playerWait, h, onPlayerExit, nullptr, INFINITE, WT_EXECUTEONLYONCE))
+        return fail(env, "无法等待网易云进程退出");
+    auto time = (ULONGLONG(created.dwHighDateTime) << 32) | created.dwLowDateTime;
+    return string(env, (std::to_wstring(pid) + L"-" + std::to_wstring(time)).c_str());
+}
+
 napi_value ensureStopped(napi_env env, napi_callback_info) {
     HANDLE list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (list == INVALID_HANDLE_VALUE) return fail(env, "无法检查网易云进程");
@@ -215,7 +260,7 @@ napi_value ensureStopped(napi_env env, napi_callback_info) {
     for (BOOL ok = Process32FirstW(list, &p); ok; ok = Process32NextW(list, &p)) {
         if (!_wcsicmp(p.szExeFile, L"cloudmusic.exe")) {
             CloseHandle(list);
-            return fail(env, "请先从系统托盘完全退出网易云音乐，再通过插件管理重试。");
+            return fail(env, "请先从系统托盘完全退出网易云音乐，再重试。");
         }
     }
     auto error = GetLastError();
@@ -226,17 +271,21 @@ napi_value ensureStopped(napi_env env, napi_callback_info) {
 }
 
 bool bindWindows(napi_env env, napi_value fn) {
-    auto poll = [](napi_env env, napi_callback_info) { return string(env, commands[pending.exchange(none)]); };
+    auto poll = [](napi_env env, napi_callback_info) {
+        return string(env, playerClosed ? L"closed" : commands[pending.exchange(none)]);
+    };
     auto close = [](napi_env, napi_callback_info) -> napi_value { closeTray(); return nullptr; };
     napi_property_descriptor methods[] = {
         {"lock", nullptr, lockInstance}, {"openTray", nullptr, openTray}, {"update", nullptr, update},
         {"command", nullptr, poll}, {"notify", nullptr, notify}, {"closeTray", nullptr, close},
         {"regRead", nullptr, regRead}, {"setProfile", nullptr, setProfile}, {"broadcast", nullptr, broadcast},
-        {"ensureStopped", nullptr, ensureStopped}
+        {"ensureStopped", nullptr, ensureStopped}, {"watchPlayer", nullptr, watchPlayer}
     };
     return napi_define_properties(env, fn, _countof(methods), methods) == napi_ok &&
         napi_add_env_cleanup_hook(env, [](void*) {
             closeTray();
+            if (playerWait) UnregisterWaitEx(playerWait, INVALID_HANDLE_VALUE);
+            if (player) CloseHandle(player);
             if (instance) CloseHandle(instance);
         }, nullptr) == napi_ok;
 }

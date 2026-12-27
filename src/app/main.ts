@@ -1,15 +1,14 @@
-import { isSea } from 'node:sea'
 import { setTimeout as pause } from 'node:timers/promises'
 import { manage, plugins } from '../dependencies/windows'
 import { connect, supported } from '../devices/pixelbar'
 import { Screen, stableRead } from '../devices/screen'
 import { gsmtc } from '../providers/gsmtc'
-import { ensureState, loadGsm, loadHid, root, snapshot } from './native'
+import { ensureState, loadGsm, loadHid, portable, root, snapshot } from './native'
 import { synchronizer } from './sync'
 import { openTray } from './tray'
 
-const gui = isSea() && process.argv.length === 2
-const usage = isSea() ? 'NcmPixelBarLyrics.exe' : 'pnpm start'
+const gui = portable && process.argv.length === 2
+const usage = portable ? '"NCM PixelBar Lyrics.exe"' : 'pnpm start'
 const help = `NCM PixelBar Lyrics · 网易云音乐 → Halo PixelBar 歌词同步
 用法  ${usage} [命令] [--consent]
 

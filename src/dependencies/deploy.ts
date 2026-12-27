@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import { dirname, join } from 'node:path'
-import { getRawAsset, isSea } from 'node:sea'
 import pins from './pins.json'
 
 export const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex').toUpperCase()
@@ -121,7 +120,7 @@ export function deployment(app: string, root: string, setting: Setting) {
           assert(status !== 'absent', '安装时出现同名文件')
           continue
         }
-        const bytes = isSea() ? Buffer.from(getRawAsset(name)) : fs.readFileSync(join(root, 'plugins', name))
+        const bytes = fs.readFileSync(join(root, 'plugins', name))
         assert.equal(sha(bytes), hash, '发行文件校验失败 ' + name)
         create(file, bytes)
       }

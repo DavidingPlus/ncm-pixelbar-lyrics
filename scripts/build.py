@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 
@@ -33,6 +34,32 @@ def obtain(file, url, expected):
                         '--max-time', '120', '-o', part, url], check=True)
         verify(part, expected).replace(file)
     return verify(file, expected)
+
+
+def icon(size):
+    # Five pixel bars on a dark rounded square, BGRA bottom up.
+    data = bytearray()
+    for y in reversed(range(size)):
+        for x in range(size):
+            u, v = x * 16 // size, y * 16 // size
+            color = 0xff181d32 if min(u, 15-u) + min(v, 15-v) >= 2 else 0
+            if u % 3 == 1 and 1 <= u <= 13 and abs(v - 7.5) < [2, 4, 6, 3, 2][u // 3]:
+                color = 0xff42e4ca if v >= 6 else 0xffff746c
+            data.extend(struct.pack('<I', color))
+    mask = bytes(((size + 31) // 32) * 4 * size)
+    return struct.pack('<IiiHH6I', 40, size, 2*size, 1, 32, 0, len(data), 0, 0, 0, 0) + data + mask
+
+
+def write_icon():
+    sizes = [16, 24, 32, 48, 64, 128]
+    header = struct.pack('<HHH', 0, 1, len(sizes))
+    data = bytearray()
+    for size in sizes:
+        image = icon(size)
+        offset = 6 + 16 * len(sizes) + len(data)
+        header += struct.pack('<BBBBHHII', size, size, 0, 0, 1, 32, len(image), offset)
+        data.extend(image)
+    (BUILD / 'icon.ico').write_bytes(header + data)
 
 
 def compile_native():
@@ -72,4 +99,5 @@ if __name__ == '__main__':
     obtain(PLUGINS / 'InfLink-rs.plugin',
            'https://github.com/apoint123/inflink-rs/releases/download/v3.4.1/InfLink-rs.plugin',
            PINS['plugin'])
+    write_icon()
     compile_native()

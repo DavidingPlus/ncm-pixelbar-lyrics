@@ -1,5 +1,6 @@
 #include <winver.h>
 LANGUAGE 9, 1
+1 ICON "icon.ico"
 1 VERSIONINFO
 FILEVERSION 0,1,0,0
 PRODUCTVERSION 0,1,0,0
@@ -12,7 +13,7 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "NCM PixelBar Lyrics"
             VALUE "FileVersion", "0.1.0"
-            VALUE "OriginalFilename", "NcmPixelBarLyrics.exe"
+            VALUE "OriginalFilename", "NCM PixelBar Lyrics.exe"
             VALUE "ProductName", "NCM PixelBar Lyrics"
             VALUE "ProductVersion", "0.1.0"
         END

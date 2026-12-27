@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { dirname, join, resolve } from 'node:path'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { getRawAsset, isSea } from 'node:sea'
+import { basename, join, resolve } from 'node:path'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { Action, exists, sha } from '../dependencies/deploy'
 
-export const root = isSea() ? dirname(process.execPath) : resolve(__dirname, '../../../..')
+export const portable = basename(process.execPath).toLowerCase() === 'ncm pixelbar lyrics.exe'
+export const root = resolve(__dirname, portable ? '../..' : '../../../..')
 export const state = join(root, '.state')
 export const snapshot = join(state, 'screen.json')
 
@@ -14,20 +14,13 @@ export function ensureState() {
 }
 
 function binding(name: string, dev: string, hash?: string) {
-  let file = join(root, dev)
-  if (isSea()) {
-    ensureState()
-    const bytes = Buffer.from(getRawAsset(name))
-    hash ??= sha(bytes)
-    file = join(state, hash + '-' + name)
-    if (!exists(file)) writeFileSync(file, bytes, { flag: 'wx', flush: true })
-    assert(exists(file))
+  const file = join(root, portable ? 'native/' + name : dev)
+  if (portable) {
+    assert(exists(file), '缺少原生模块 ' + name)
+    hash ??= readFileSync(file + '.sha256', 'utf8').trim()
   }
   if (hash) assert.equal(sha(readFileSync(file)), hash, name + ' 校验失败')
-  // SEA require only resolves built-ins. Load exactly the verified absolute file.
-  const mod = { exports: {} }
-  process.dlopen(mod, file)
-  return mod.exports
+  return require(file)
 }
 
 export function loadHid() {

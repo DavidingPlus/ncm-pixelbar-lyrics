@@ -8,7 +8,7 @@
 
 - [node-tray 2.0.5](https://www.npmjs.com/package/node-tray/v/2.0.5) 源包 SHA-256 为 `8487923DA1CE62A3B4C508E0CDFCB9EEB48848481416B9B878337F6B9E54715B`。实测其原生层可在 Node 22 和 SEA 内经校验后加载，均导出 create、update、updateIcon、updateTooltip、exit。发行包的 TrayItem 只提供单层菜单，src/tray.cpp 创建每项时固定清空 submenu，不能直接实现插件管理子菜单。未引入该包及其安装脚本。
 - 采用 [zserge/tray](https://github.com/zserge/tray/blob/8dd1358b92562faf7c032cf5362fa97cbc7e13e9/tray.h) 的 [Windows 后端](../native/tray.h)。上游头文件 SHA-256 为 `6EA73DE48562FF9F109779C00EF37DAA891B2CC84D14BB0A6AAEFA976434D661`。随 [Node-API 绑定](../native/win32.cpp)编进 gsm.node。独立线程负责托盘、菜单和对话框，主循环读取已确认的操作。同步、恢复和部署共用系统命名互斥量，status 只读。退出沿用同步循环的 finally 清理。
-- [打包脚本](../scripts/pack.py)将 tsc 输出的静态相对引用合并为单个 CommonJS 入口，用 [Node SEA](https://nodejs.org/download/release/v22.24.0/docs/api/single-executable-applications.html) 和 Windows 资源 API 封装。清除副本原签名，设置 GUI 子系统、产品名和图标。内嵌两个原生模块、两个插件包、第三方说明和许可。EXE 按内容摘要在自身目录的 .state 下释放原生模块，检查文件类型、链接与落盘哈希，按绝对路径加载。
+- 当时的打包脚本将 tsc 输出的静态相对引用合并为单个 CommonJS 入口，用 [Node SEA](https://nodejs.org/download/release/v22.24.0/docs/api/single-executable-applications.html) 和 Windows 资源 API 封装。清除副本原签名，设置 GUI 子系统、产品名和图标。内嵌两个原生模块、两个插件包、第三方说明和许可。EXE 按内容摘要在自身目录的 .state 下释放原生模块，检查文件类型、链接与落盘哈希，按绝对路径加载。
 - 现有 23 项回归（含 Phase 5 后补充的两项 CLI 测试）和 2 项托盘测试均通过。另在空目录以不同工作目录启动 EXE，验证帮助、无快照 recover、两份原生模块哈希及拒绝损坏的 HID 缓存。未运行远端 CI。
 
 ## 桌面与设备

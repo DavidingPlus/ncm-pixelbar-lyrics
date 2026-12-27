@@ -1,8 +1,8 @@
 # NCM PixelBar Lyrics
 
-在花再 Halo PixelBar 上显示网易云音乐逐行歌词。Windows x64 安装版和便携版均自带 Node.js。当前版本仅供本机验证。
+在花再 Halo PixelBar 上显示网易云音乐逐行歌词。仅提供 Windows x64 安装包，自带 Node.js。当前版本仅供本机验证。
 
-## 安装版
+## 首次安装
 
 1. 确认使用网易云音乐 3.1.22.204707 x64 和一台 Halo PixelBar，音箱设为白色时钟 04 或粉色时钟 03。先从网易云托盘菜单完全退出播放器。
 2. 运行 **NCM PixelBar Lyrics Setup x64.exe**，选择自己可写的本地空目录，确认插件部署。默认安装到 `%LOCALAPPDATA%\Programs\NCM PixelBar Lyrics`。安装包未签名。
@@ -12,7 +12,7 @@
 
 路径包含中文等非 ASCII 字符时，会使用 `%LOCALAPPDATA%\NCM PixelBar Lyrics.profile` 目录联接访问同一配置。联接路径须为 ASCII，且文件系统允许创建联接。若条件不满足，请选用英文安装目录。
 
-**已有其他版本或插件时**，请先用旧版在原目录卸载其插件。工具会拒绝接管已有加载器、默认配置目录或其他插件路径。不要手动删除不明文件、归属记录或环境变量。
+如果已有本工具的安装记录，请按下文直接升级。首次安装时，工具会拒绝接管其他来源的加载器、默认配置目录或插件路径。不要手动删除不明文件、归属记录或环境变量。
 
 ## 日常使用
 
@@ -20,19 +20,17 @@
 - **网易云完全退出**后自动恢复原屏并退出。选工具托盘的**退出并恢复原屏**只退出歌词工具。当前网易云进程内不会自动重开，双击安装目录外层 `NCM PixelBar Lyrics.exe` 可手动重开。下次启动网易云重新自动运行。
 - 主动改屏后，工具停止写入并保留新设置。USB 断开时请插回原接口。若退出时设备离线，请保留 `.state\screen.json`，接回原音箱后从同一目录重新启动。只有设备、快照、进程和屏幕状态符合条件才会恢复。问题记录在 `.state\run.log`。
 
-## 修复和卸载
+## 升级、修复和卸载
 
-先从网易云托盘**完全退出**播放器，保持音箱连接。重跑安装包并选择原目录可修复缺件。卸载请在 Windows“设置 → 应用 → 已安装的应用”中选择 NCM PixelBar Lyrics，或运行安装目录的 `unins000.exe`。
+先从网易云托盘**完全退出**播放器，保持音箱连接。安装程序会请求本目录的歌词进程安全退出。
 
-安装器会请求本目录的歌词进程安全退出。卸载时会先处理遗留屏幕快照，再核对 `.state\owner.json`、文件摘要和联接目标，移除本工具部署的组件与用户变量。发现未知插件、归属冲突或无法恢复原屏时会中止。请保留现场，修复后再试。安装版换目录须先卸载。
+- **升级**时直接运行新版安装包，保留自动选中的原目录，无需先卸载。安装器沿用用户配置、环境变量和目录联接，校验正常的 BetterNCM 和 InfLink-rs 不会重新部署。升级后从原快捷方式启动网易云。
+- **修复**时在原目录重跑安装包，可补回缺失组件。要更换安装目录，请先卸载。
+- **卸载**时在 Windows“设置 → 应用 → 已安装的应用”中选择 NCM PixelBar Lyrics，或运行安装目录的 `unins000.exe`。卸载器核对归属记录、文件摘要和联接目标，处理遗留的屏幕快照，移除本工具部署的组件和用户变量。自行添加的插件和个人配置会留在原目录，卸载后本工具提供的加载器不再运行。
 
-## 便携版
+如发现归属冲突、受管文件被修改或原屏无法恢复，请保留现场，根据错误提示处理后再试。
 
-将 **NCM PixelBar Lyrics.zip** 完整解压到独立的可写目录。从托盘退出网易云后双击外层 EXE，根据提示安装插件，也可在“插件管理”子菜单安装、修复或卸载。装好后照常打开网易云。
-
-移动前完全退出网易云和歌词工具。连同 `.state` 移动整个目录，在新位置打开工具并从托盘修复。旧位置仍有状态记录时副本不会接管。移除便携版前先退出网易云，从歌词工具托盘卸载插件并退出，确认没有待恢复快照或个人文件后再删除目录。请勿与安装版同时部署。
-
-## 发行目录
+## 安装目录
 
 | 位置 | 用途 |
 | --- | --- |
@@ -55,9 +53,9 @@ pnpm.cmd install --frozen-lockfile
 pnpm.cmd build
 ~~~
 
-构建会按需下载并校验锁定的头文件、导入库、延迟加载源文件和插件包，编译启动器、原生绑定和 TypeScript，运行离线测试，再在带中文和空格的临时目录中自检。输出 `dist\NCM PixelBar Lyrics\` 及 `dist\NCM PixelBar Lyrics.zip`。ZIP 从干净的临时目录生成，不含运行状态。重建前请退出正在使用此目录的工具。构建不安装插件。单独运行 `pnpm.cmd test` 需要两个插件包已在 `plugins\` 下。[推送 CI](.github/workflows/build.yml) 执行相同构建。
+构建会按需下载并校验锁定的头文件、导入库、延迟加载源文件和插件包，编译启动器、原生绑定和 TypeScript，运行离线测试，再在带中文和空格的临时目录中自检。`dist\NCM PixelBar Lyrics\` 仅供内部调试，重建前请退出正在使用此目录的工具。构建不安装插件。单独运行 `pnpm.cmd test` 需要两个插件包已在 `plugins\` 下。[推送 CI](.github/workflows/build.yml) 执行相同构建。
 
-生成安装包需要 Inno Setup 6（本机使用 6.7.4）。在默认安装位置或 PATH 之外，可在当前终端指定 ISCC.exe。以下命令执行同一套便携构建、自检和压缩流程，再将同一份干净目录编译为 `dist\NCM PixelBar Lyrics Setup x64.exe`。不会读取已有发行目录中的 `.state`。
+唯一发行文件是 `dist\NCM PixelBar Lyrics Setup x64.exe`。下列命令执行完整构建，再用 Inno Setup 6 从通过自检的干净目录制作安装包，排除本机调试状态。版本取自 `package.json`。构建脚本会查找 PATH、默认安装位置和 Scoop 的 `innosetup-np` 目录（本机使用 6.7.4），也可在当前终端指定 ISCC.exe。
 
 ~~~powershell
 # 非默认位置时设置
@@ -74,6 +72,6 @@ $dir = '.\dist\NCM PixelBar Lyrics'
 & "$dir\runtime\NCM PixelBar Lyrics.exe" "$dir\app\app\main.js" status
 ~~~
 
-源码调试命令只部署 BetterNCM 和 InfLink-rs，手动运行 `pnpm.cmd start`。源码运行时使用仓库根目录的 `.state`，便携版使用启动器旁的 `.state`。请勿混用两套状态。保留 `start`、`status`、`recover`、`help` 和 `install|repair|uninstall --consent`。无参数启动便携版进入托盘。启动器的退出码只反映进程创建结果。需要命令最终退出码或交互式 `start` 时，按上例直接运行内置运行时和入口脚本。
+源码调试命令只部署 BetterNCM 和 InfLink-rs，手动运行 `pnpm.cmd start`。源码使用仓库根目录的 `.state`，构建产物使用启动器旁的 `.state`。请勿与安装环境混用。启动器的退出码只反映进程创建结果。需要命令最终退出码或交互式 `start` 时，按上例直接运行内置运行时和入口脚本。
 
-[Phase 5.3 验收](docs/installation.md) · [Phase 5.2 验收](docs/portable.md) · [Phase 5.1 基线](docs/tray-sea.md) · [Phase 5 架构](docs/mvp.md) · [原版联调](docs/mvp-live.md) · [历史研究](docs/README.md)
+[Phase 5.3 验收](docs/installation.md) · [Phase 5.1 基线](docs/tray-sea.md) · [Phase 5 架构](docs/mvp.md) · [原版联调](docs/mvp-live.md) · [历史研究](docs/README.md)

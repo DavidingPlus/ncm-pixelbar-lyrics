@@ -231,7 +231,7 @@ def installer(folder, version, file_version):
     if not iscc:
         raise RuntimeError('Set ISCC to the path of Inno Setup 6 ISCC.exe')
     subprocess.run([iscc, '/Qp', f'/DStage={folder}', f'/O{folder.parent}', ROOT / 'scripts/setup.iss'], check=True)
-    setup = folder.parent / f'NCM-PixelBar-Lyrics-{version}-x64.exe'
+    setup = folder.parent / f'ncm-pixelbar-lyrics-v{version}-x64.exe'
     check_version(setup, version, file_version)
     digest = sha(setup)
     setup = setup.replace(DIST / setup.name)

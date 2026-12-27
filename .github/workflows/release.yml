@@ -24,7 +24,7 @@ jobs:
         run: |
           $version = python scripts/build.py --version
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          "INSTALLER=NCM-PixelBar-Lyrics-$version-x64.exe" >> $env:GITHUB_ENV
+          "INSTALLER=ncm-pixelbar-lyrics-v$version-x64.exe" >> $env:GITHUB_ENV
       - run: python -B -m unittest discover -s tests
       - run: pnpm install --frozen-lockfile
       - name: Prepare Inno Setup 6.7.4
@@ -65,7 +65,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = $env:GITHUB_REF_NAME.Substring(1)
-          $exe = "NCM-PixelBar-Lyrics-$version-x64.exe"
+          $exe = "ncm-pixelbar-lyrics-$env:GITHUB_REF_NAME-x64.exe"
           if ((Get-Item $exe).VersionInfo.ProductVersion.Trim() -cne $version) {
             throw 'Installer version does not match the tag'
           }

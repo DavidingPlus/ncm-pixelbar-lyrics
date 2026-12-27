@@ -20,5 +20,6 @@ class BuildTests(unittest.TestCase):
         setup = (ROOT / 'scripts/setup.iss').read_text(encoding='utf8').splitlines()
         self.assertIn('AppId=NcmPixelBarLyrics', setup)
         self.assertIn('AppVersion={#Version}', setup)
+        self.assertIn('OutputBaseFilename=ncm-pixelbar-lyrics-v{#Version}-x64', setup)
         self.assertIn('PrivilegesRequired=lowest', setup)
         self.assertIn(r'DefaultDirName={localappdata}\Programs\{#Name}', setup)

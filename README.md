@@ -4,10 +4,10 @@
 
 ## 下载安装包
 
-从 [GitHub Releases](https://github.com/DavidingPlus/ncm-pixelbar-lyrics/releases) 的 **Assets** 下载同一版本的 `NCM-PixelBar-Lyrics-<版本>-x64.exe` 和同名 `.exe.sha256` 文件。首次正式发布后才有可下载的发行包。安装包**未签名**。在下载目录用 PowerShell 校验，以 `v0.1.2` 为例。
+从 [GitHub Releases](https://github.com/DavidingPlus/ncm-pixelbar-lyrics/releases) 的 **Assets** 下载同一版本的 `ncm-pixelbar-lyrics-v<版本号>-x64.exe` 和同名 `.exe.sha256` 文件。安装包**未签名**。在下载目录用 PowerShell 校验，以 `v1.0.0` 为例。
 
 ~~~powershell
-$exe = 'NCM-PixelBar-Lyrics-0.1.2-x64.exe'
+$exe = 'ncm-pixelbar-lyrics-v1.0.0-x64.exe'
 if ((Get-Content "$exe.sha256" -Raw -ErrorAction Stop).TrimEnd() -ne "$((Get-FileHash $exe -ErrorAction Stop).Hash)  $exe") {
     throw '校验失败，请勿安装'
 }
@@ -66,7 +66,7 @@ pnpm.cmd build
 
 构建按需下载并校验锁定的插件和原生编译资源。先执行 `pnpm test`（TypeScript 类型检查、编译和离线回归），再编译启动器与原生模块，在带中文和空格的临时目录中自检。`dist\NCM PixelBar Lyrics\` 仅供内部调试，重建前请退出正在使用此目录的工具。构建不安装插件。单独运行 `pnpm.cmd test` 需要两个插件包已在 `plugins\` 下。
 
-制作安装包需 Inno Setup 6（本机和 CI 选用 6.7.4）。构建脚本会查找 PATH、默认安装位置和 Scoop 的 `innosetup-np` 目录，也可指定 ISCC.exe。`setup` 执行完整构建后从干净的自检目录打包，排除本机调试状态。默认生成 `dist\NCM-PixelBar-Lyrics-0.0.0-dev-x64.exe` 和同名 `.exe.sha256`，不生成便携版 ZIP。
+制作安装包需 Inno Setup 6（本机和 CI 选用 6.7.4）。构建脚本会查找 PATH、默认安装位置和 Scoop 的 `innosetup-np` 目录，也可指定 ISCC.exe。`setup` 执行完整构建后从干净的自检目录打包，排除本机调试状态。默认生成 `dist\ncm-pixelbar-lyrics-v0.0.0-dev-x64.exe` 和同名 `.exe.sha256`，不生成便携版 ZIP。
 
 ~~~powershell
 # 非默认位置时设置

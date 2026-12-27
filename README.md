@@ -1,11 +1,22 @@
 # NCM PixelBar Lyrics
 
-在花再 Halo PixelBar 上显示网易云音乐逐行歌词。仅提供 Windows x64 安装包，自带 Node.js。当前版本仅供本机验证。
+在花再 Halo PixelBar 上显示网易云音乐逐行歌词。仅提供 Windows x64 安装包，自带 Node.js。
+
+## 下载安装包
+
+从 [GitHub Releases](https://github.com/DavidingPlus/ncm-pixelbar-lyrics/releases) 的 **Assets** 下载同一版本的 `NCM-PixelBar-Lyrics-<版本>-x64.exe` 和同名 `.exe.sha256` 文件。首次正式发布后才有可下载的发行包。安装包**未签名**。在下载目录用 PowerShell 校验，以 `v0.1.2` 为例。
+
+~~~powershell
+$exe = 'NCM-PixelBar-Lyrics-0.1.2-x64.exe'
+if ((Get-Content "$exe.sha256" -Raw -ErrorAction Stop).TrimEnd() -ne "$((Get-FileHash $exe -ErrorAction Stop).Hash)  $exe") {
+    throw '校验失败，请勿安装'
+}
+~~~
 
 ## 首次安装
 
 1. 确认使用网易云音乐 3.1.22.204707 x64 和一台 Halo PixelBar，音箱设为白色时钟 04 或粉色时钟 03。先从网易云托盘菜单完全退出播放器。
-2. 运行 **NCM PixelBar Lyrics Setup x64.exe**，选择自己可写的本地空目录，确认插件部署。默认安装到 `%LOCALAPPDATA%\Programs\NCM PixelBar Lyrics`。安装包未签名。
+2. 校验通过后运行安装包，选择自己可写的本地空目录，确认插件部署。默认安装到 `%LOCALAPPDATA%\Programs\NCM PixelBar Lyrics`。
 3. 从**原桌面快捷方式**打开网易云，播放歌曲。工具会自动启动，图标可能在通知区折叠栏。无需修改快捷方式、开机启动项或 PATH。安装前已打开的终端可能仍使用旧环境。
 
 安装器会向已核验的客户端目录添加 `msimg32.dll`，设置用户级 `BETTERNCM_PROFILE`，在安装目录的 `.state\betterncm` 部署 InfLink-rs 3.4.1 和本项目的启动插件。BetterNCM 1.3.3 和这些插件会在播放器内运行。启动插件仅在主页面加载时调用外层 EXE。
@@ -53,15 +64,32 @@ pnpm.cmd install --frozen-lockfile
 pnpm.cmd build
 ~~~
 
-构建会按需下载并校验锁定的头文件、导入库、延迟加载源文件和插件包，编译启动器、原生绑定和 TypeScript，运行离线测试，再在带中文和空格的临时目录中自检。`dist\NCM PixelBar Lyrics\` 仅供内部调试，重建前请退出正在使用此目录的工具。构建不安装插件。单独运行 `pnpm.cmd test` 需要两个插件包已在 `plugins\` 下。[推送 CI](.github/workflows/build.yml) 执行相同构建。
+构建按需下载并校验锁定的插件和原生编译资源。先执行 `pnpm test`（TypeScript 类型检查、编译和离线回归），再编译启动器与原生模块，在带中文和空格的临时目录中自检。`dist\NCM PixelBar Lyrics\` 仅供内部调试，重建前请退出正在使用此目录的工具。构建不安装插件。单独运行 `pnpm.cmd test` 需要两个插件包已在 `plugins\` 下。
 
-唯一发行文件是 `dist\NCM PixelBar Lyrics Setup x64.exe`。下列命令执行完整构建，再用 Inno Setup 6 从通过自检的干净目录制作安装包，排除本机调试状态。版本取自 `package.json`。构建脚本会查找 PATH、默认安装位置和 Scoop 的 `innosetup-np` 目录（本机使用 6.7.4），也可在当前终端指定 ISCC.exe。
+制作安装包需 Inno Setup 6（本机和 CI 选用 6.7.4）。构建脚本会查找 PATH、默认安装位置和 Scoop 的 `innosetup-np` 目录，也可指定 ISCC.exe。`setup` 执行完整构建后从干净的自检目录打包，排除本机调试状态。默认生成 `dist\NCM-PixelBar-Lyrics-0.0.0-dev-x64.exe` 和同名 `.exe.sha256`，不生成便携版 ZIP。
 
 ~~~powershell
 # 非默认位置时设置
 # $env:ISCC = 'D:\Tools\Inno Setup 6\ISCC.exe'
+python -B -m unittest discover -s tests
 pnpm.cmd run setup
 ~~~
+
+### 自动构建与版本发布
+
+- [Build](.github/workflows/build.yml) 在分支推送时执行 `pnpm build`，包含 `pnpm test` 和内部目录自检，不打安装包。
+- [Release](.github/workflows/release.yml) 通过 `pnpm run setup` 复用同一构建流程。选择 **Actions → Release → Run workflow** 可获取含开发版安装包及校验文件的 `windows-x64` Artifact。手动运行不会发布 Release。
+
+正式版本只取自推送的 Git Tag。构建脚本通过 `RELEASE_TAG` 接收小写 `vX.Y.Z`，每段为 0 至 65535 的十进制整数，不允许多余的前导零。无标签时为 `0.0.0-dev`。发布前无需改版本文件。首次发布请先按[操作指南](docs/release.md)完成手动构建和本机验收，然后在已核对的提交上执行以下命令（以 `v0.1.2` 为例）。
+
+~~~powershell
+git tag v0.1.2
+git push origin v0.1.2
+~~~
+
+只有标签构建及校验全部成功，工作流才会创建同名 Release，附安装包、SHA-256 文件、自动生成的更新说明和未签名提示。
+
+### 诊断命令
 
 ~~~powershell
 pnpm.cmd start help
@@ -74,4 +102,4 @@ $dir = '.\dist\NCM PixelBar Lyrics'
 
 源码调试命令只部署 BetterNCM 和 InfLink-rs，手动运行 `pnpm.cmd start`。源码使用仓库根目录的 `.state`，构建产物使用启动器旁的 `.state`。请勿与安装环境混用。启动器的退出码只反映进程创建结果。需要命令最终退出码或交互式 `start` 时，按上例直接运行内置运行时和入口脚本。
 
-[Phase 5.3 验收](docs/installation.md) · [Phase 5.1 基线](docs/tray-sea.md) · [Phase 5 架构](docs/mvp.md) · [原版联调](docs/mvp-live.md) · [历史研究](docs/README.md)
+[Phase 5.4 验收及发行指南](docs/release.md) · [后续待办](TODO.md) · [Phase 5.3 验收](docs/installation.md) · [Phase 5.1 基线](docs/tray-sea.md) · [Phase 5 架构](docs/mvp.md) · [原版联调](docs/mvp-live.md) · [历史研究](docs/README.md)

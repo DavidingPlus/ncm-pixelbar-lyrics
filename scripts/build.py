@@ -13,6 +13,7 @@ PLUGINS = ROOT / 'plugins'
 PINS = json.loads((ROOT / 'src/dependencies/pins.json').read_text())
 NODE_URL = 'https://nodejs.org/dist/v22.24.0/'
 MODULES = ROOT / 'node_modules'
+HID = MODULES / 'node-hid/prebuilds/HID-win32-x64/node-napi-v4.node'
 
 
 def sha(file):
@@ -52,15 +53,19 @@ def compile_native():
     subprocess.run([ROOT / 'scripts/native.cmd', vs, hook], cwd=BUILD, check=True)
 
 
+def runtime():
+    node = Path(subprocess.check_output(['node', '-p', 'process.execPath'], encoding='utf8').strip())
+    verify(node, 'F691BE7921D1E32D13307F3ED4EF16958D2EA36B69586C5A51043CBD220CA825')
+    verify(HID, 'F968F970B390DD00796D31B8631E730C54D8540CC45E53F6982692C3F9C8ABD0')
+    return node
+
+
 if __name__ == '__main__':
     if sys.platform != 'win32':
         raise RuntimeError('Windows x64 required')
     CACHE.mkdir(parents=True, exist_ok=True)
     PLUGINS.mkdir(exist_ok=True)
-    node = Path(subprocess.check_output(['node', '-p', 'process.execPath'], encoding='utf8').strip())
-    verify(node, 'F691BE7921D1E32D13307F3ED4EF16958D2EA36B69586C5A51043CBD220CA825')
-    verify(MODULES / 'node-hid/prebuilds/HID-win32-x64/node-napi-v4.node',
-           'F968F970B390DD00796D31B8631E730C54D8540CC45E53F6982692C3F9C8ABD0')
+    runtime()
     obtain(PLUGINS / 'BetterNCMII-1.3.3.dll',
            'https://github.com/std-microblock/chromatic/releases/download/1.3.3/BetterNCMII.dll',
            PINS['loader'])

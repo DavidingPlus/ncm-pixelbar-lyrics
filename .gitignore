@@ -5,3 +5,4 @@
 /plugins/*.plugin
 /plugins/*.part
 /.state/
+/dist/

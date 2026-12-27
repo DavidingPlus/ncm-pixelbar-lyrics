@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { loadGsm } from '../app/native'
+import { loadGsm, portable, root as packageRoot } from '../app/native'
 import * as fs from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -35,7 +35,7 @@ export function plugins(root: string, app = detect()) {
   assert(!process.env.BETTERNCM_DISABLED_FLAG, 'BetterNCM 已禁用')
   const win = loadGsm()
   const manager = deployment(app, root, { read: win.regRead, set: win.setProfile },
-    join(process.env.LOCALAPPDATA!, 'NCM PixelBar Lyrics.profile'))
+    join(process.env.LOCALAPPDATA!, 'NCM PixelBar Lyrics.profile'), { source: packageRoot, autoStart: portable })
   assert(!process.env.BETTERNCM_PROFILE || process.env.BETTERNCM_PROFILE === manager.profile
     || process.env.BETTERNCM_PROFILE === win.regRead(),
     '当前进程已有其他 BETTERNCM_PROFILE')
@@ -52,7 +52,8 @@ export function manage(root: string, cmd: Action, consent?: string) {
   manager.apply(cmd)
   if (cmd === 'uninstall') delete process.env.BETTERNCM_PROFILE
   else process.env.BETTERNCM_PROFILE = win.regRead()
-  win.broadcast()
+  // The registry transaction has committed. A hung window is not a deployment failure.
+  try { win.broadcast() } catch (e) { console.warn(String(e)) }
   const result = cmd === 'uninstall' ? '已卸载本项目插件并移除用户级插件路径'
     : '插件已就绪。请从原快捷方式打开网易云音乐。'
   console.log(result)

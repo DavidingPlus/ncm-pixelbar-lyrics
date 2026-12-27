@@ -24,7 +24,7 @@ const help = `NCM PixelBar Lyrics · 网易云音乐 → Halo PixelBar 歌词同
   help, --help, -h       显示此帮助
 
 插件管理前请从系统托盘完全退出网易云音乐，阅读 README 后用 --consent 确认变更。
-  install --consent      安装 BetterNCM 和 InfLink-rs，设置用户级插件路径
+  install --consent      安装 BetterNCM 和 InfLink-rs，发行版同时部署启动插件
   repair --consent       补回本项目缺失的组件或配置
   uninstall --consent    移除本项目安装的组件和设置的用户级插件路径
 

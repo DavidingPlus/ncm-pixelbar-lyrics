@@ -34,7 +34,7 @@ struct Status {
 std::wstring message, kind;
 
 void confirm(int action) {
-    std::wstring prompt = std::wstring(actions[action]) + L"？\n\nBetterNCM 1.3.3 + InfLink-rs 3.4.1\n";
+    std::wstring prompt = std::wstring(actions[action]) + L"？\n\nBetterNCM 1.3.3 + InfLink-rs 3.4.1 + 歌词启动插件\n";
     prompt += action == uninstall ?
         L"移除本工具安装的组件、目录联接及用户级 BETTERNCM_PROFILE，保留其他文件。" :
         L"在网易云目录添加 msimg32.dll，设置用户级 BETTERNCM_PROFILE 指向程序旁的 .state\\betterncm。"

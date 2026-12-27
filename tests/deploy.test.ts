@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import * as fs from 'node:fs'
 import { join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import test, { TestContext } from 'node:test'
 import { root } from '../src/app/native'
 import { deployment, sha } from '../src/dependencies/deploy'
@@ -35,6 +36,54 @@ function fixture(t: TestContext) {
 test('no mutation without explicit consent', () => {
   for (const cmd of ['install', 'repair', 'uninstall'] as const)
     assert.throws(() => manage(root, cmd), /consent/)
+})
+
+test('installer reads from staging but launches the target, source CLI remains manual', t => {
+  const f = fixture(t)
+  const target = join(f.folder, '正式 安装')
+  fs.mkdirSync(target)
+  const manager = deployment(f.app, target, f.setting, f.junction, { source: f.folder })
+  manager.apply('install')
+  const dir = join(manager.profile, 'plugins_dev')
+  assert(fs.readFileSync(join(dir, 'NcmPixelBarLyrics/index.js'), 'utf8').includes('正式 安装'))
+  manager.apply('uninstall')
+  assert(!fs.existsSync(dir))
+  const dev = deployment(f.app, f.folder, f.setting, f.junction, { autoStart: false })
+  dev.apply('install')
+  assert.equal(dev.inspect(), 'installed')
+  assert(!fs.existsSync(join(dev.profile, 'plugins_dev')))
+  dev.apply('uninstall')
+})
+
+test('startup plugin launches the quoted EXE once per page session and retries a failed launch', async t => {
+  const f = fixture(t)
+  f.apply('install')
+  const directory = join(f.profile, 'plugins_dev/NcmPixelBarLyrics')
+  const script = join(directory, 'index.js')
+  assert.equal(JSON.parse(fs.readFileSync(join(directory, 'manifest.json'), 'utf8')).injects.Main[0].file, 'index.js')
+  const source = fs.readFileSync(script, 'utf8')
+  const requests: unknown[][] = []
+  const page = new Map<string, string>()
+  const load = () => runInNewContext(source, {
+    plugin: { onLoad: (start: () => Promise<void>) => start() },
+    sessionStorage: { getItem: page.get.bind(page), setItem: page.set.bind(page), removeItem: page.delete.bind(page) },
+    betterncm: { app: { exec: (...args: unknown[]) => requests.push(args) !== 1 } }
+  })
+  await load()
+  await Promise.all([load(), load()])
+  await load()
+  assert.equal(requests.length, 2)
+  assert.deepEqual(requests[1], ['"' + join(f.folder, 'NCM PixelBar Lyrics.exe') + '" --auto', false, false])
+  page.clear()
+  await load()
+  assert.equal(requests.length, 3)
+  fs.unlinkSync(script)
+  assert.equal(f.inspect(), 'incomplete')
+  f.apply('repair')
+  assert.equal(fs.readFileSync(script, 'utf8'), source)
+  fs.appendFileSync(script, 'changed')
+  for (const op of ['repair', 'uninstall'] as const) assert.throws(() => f.apply(op), /变化/)
+  assert(fs.existsSync(f.dll))
 })
 
 test('pinned packages, idempotent installation, repair missing files and remove only ours', t => {
@@ -121,6 +170,8 @@ test('repair rebinds a moved profile, never a copy or a conflicting setting', t 
   moved.apply('repair')
   assert.equal(f.setting.value, f.junction)
   assert.equal(fs.readlinkSync(f.junction), moved.profile)
+  const script = join(moved.profile, 'plugins_dev/NcmPixelBarLyrics/index.js')
+  assert(fs.readFileSync(script, 'utf8').includes('移动 后'))
   assert.equal(moved.inspect(), 'installed')
   fs.rmdirSync(f.junction)
   assert.equal(moved.inspect(), 'incomplete')
@@ -130,6 +181,7 @@ test('repair rebinds a moved profile, never a copy or a conflicting setting', t 
   fs.rmdirSync(f.junction)
   moved.apply('repair')
   moved.apply('uninstall')
+  assert(!fs.existsSync(script))
   assert.equal(f.setting.value, '')
   assert(!fs.lstatSync(f.junction, { throwIfNoEntry: false }))
 })

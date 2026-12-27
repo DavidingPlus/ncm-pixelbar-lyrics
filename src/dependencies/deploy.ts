@@ -17,19 +17,44 @@ export function exists(path: string, directory = false) {
 type Setting = { read(): string, set(value: string): void }
 export type Action = 'install' | 'repair' | 'uninstall'
 
-export function deployment(app: string, root: string, setting: Setting, junction: string) {
+function startup(profile: string) {
+  const exe = join(dirname(dirname(profile)), 'NCM PixelBar Lyrics.exe')
+  const command = JSON.stringify('"' + exe + '" --auto')
+  return Buffer.from(`plugin.onLoad(async () => {
+  const key = 'NcmPixelBarLyrics.started'
+  if (sessionStorage.getItem(key)) return
+  sessionStorage.setItem(key, '1')
+  try {
+    if (await betterncm.app.exec(${command}, false, false)) return
+  } catch (error) { console.error(error) }
+  sessionStorage.removeItem(key)
+})
+`)
+}
+
+export function deployment(app: string, root: string, setting: Setting, junction: string,
+  { source = root, autoStart = true } = {}) {
   const state = join(root, '.state')
   const profile = join(state, 'betterncm')
   const record = join(state, 'owner.json')
   const dll = join(app, 'msimg32.dll')
   const plugin = join(profile, 'plugins/InfLink-rs.plugin')
+  const startDir = join(profile, 'plugins_dev/NcmPixelBarLyrics')
+  const script = join(startDir, 'index.js')
+  const manifest = join(startDir, 'manifest.json')
+  const metadata = Buffer.from(JSON.stringify({
+    manifest_version: 1, name: 'NCM PixelBar Lyrics', slug: 'NcmPixelBarLyrics', version: '0.1.0',
+    author: 'NCM PixelBar Lyrics', 'ncm3-compatible': true, injects: { Main: [{ file: 'index.js' }] }
+  }))
   // BetterNCM 1.3.3 creates its directories but cannot unpack plugins via a non-ASCII path.
   const link = (path: string) => /[^\x20-\x7e]/.test(path) ? junction : undefined
   const owner = (profile: string) => JSON.stringify({ app, profile, junction: link(profile),
-    host: pins.host, loader: pins.loader, plugin: pins.plugin })
+    host: pins.host, loader: pins.loader, plugin: pins.plugin, startup: autoStart ? sha(startup(profile)) : undefined })
   const generated = Object.entries(pins.generated).map(([name, hash]) => [join(profile, name), hash])
-  const files = [[dll, pins.loader], [plugin, pins.plugin], ...generated]
-  const dirs = [...new Set([profile, dirname(plugin), join(profile, 'plugins_runtime'),
+  const required = (path: string) => [[dll, pins.loader], [plugin, pins.plugin],
+    ...(autoStart ? [[manifest, sha(metadata)], [script, sha(startup(path))]] : [])]
+  const installedDirs = [profile, dirname(plugin), ...(autoStart ? [dirname(startDir), startDir] : [])]
+  const dirs = [...new Set([...installedDirs, join(profile, 'plugins_runtime'),
     ...generated.map(([file]) => dirname(file))])]
 
   function linkedProfile() {
@@ -60,18 +85,19 @@ export function deployment(app: string, root: string, setting: Setting, junction
     }
     const target = link(previous) ? linkedProfile() : ''
     assert(!target || target === previous, '插件路径别名已改变')
+    const owned = [...required(previous), ...generated]
     for (const dir of dirs.slice(1)) {
       if (!fs.existsSync(dir)) continue
       for (const name of fs.readdirSync(dir)) {
         const path = join(dir, name)
-        assert(dirs.includes(path) || files.some(([file]) => file === path), '发现未知插件或缓存 ' + path)
+        assert(dirs.includes(path) || owned.some(([file]) => file === path), '发现未知插件或缓存 ' + path)
       }
     }
-    for (const [file, hash] of files) {
+    for (const [file, hash] of owned) {
       if (exists(file)) assert.equal(sha(fs.readFileSync(file)), hash, '文件已变化，拒绝操作 ' + file)
     }
     const ready = env && previous === profile && (!link(profile) || target === profile)
-    const status = ready && fs.existsSync(dll) && fs.existsSync(plugin) ? 'installed' : 'incomplete'
+    const status = ready && required(previous).every(([file]) => fs.existsSync(file)) ? 'installed' : 'incomplete'
     return { status, previous, env }
   }
 
@@ -120,16 +146,17 @@ export function deployment(app: string, root: string, setting: Setting, junction
       setting.set(value)
       assert.equal(setting.read(), value, '用户插件目录设置失败')
     }
+    function remove(file: string, hash: string) {
+      const bytes = fs.readFileSync(file)
+      assert.equal(sha(bytes), hash, '文件已变化 ' + file)
+      fs.unlinkSync(file)
+      undo.push(() => fs.writeFileSync(file, bytes, { flag: 'wx', flush: true }))
+    }
     try {
       if (action === 'uninstall') {
         // 先停用加载器，失败时最后恢复它。
-        for (const [file, hash] of files) {
-          if (!exists(file)) continue
-          const bytes = fs.readFileSync(file)
-          assert.equal(sha(bytes), hash, '卸载前文件已变化 ' + file)
-          fs.unlinkSync(file)
-          undo.push(() => fs.writeFileSync(file, bytes, { flag: 'wx', flush: true }))
-        }
+        const owned = [...required(previous), ...generated]
+        for (const [file, hash] of owned) if (exists(file)) remove(file, hash)
         configure('')
         for (const dir of [...dirs].reverse()) {
           if (exists(dir, true) && !fs.readdirSync(dir).length) {
@@ -137,25 +164,30 @@ export function deployment(app: string, root: string, setting: Setting, junction
             undo.push(() => fs.mkdirSync(dir))
           }
         }
-        assert(files.every(([file]) => !exists(file)), '仍有组件，已中止卸载')
+        assert(owned.every(([file]) => !exists(file)), '仍有组件，已中止卸载')
         assert.equal(fs.readFileSync(record, 'utf8'), owner(previous))
         fs.unlinkSync(record)
         return
       }
       const packageFiles = [[plugin, 'InfLink-rs.plugin', pins.plugin], [dll, 'BetterNCMII-1.3.3.dll', pins.loader]]
-      for (const dir of [state, profile, dirname(plugin)]) {
+      for (const dir of [state, ...installedDirs]) {
         if (exists(dir, true)) continue
         fs.mkdirSync(dir)
         undo.push(() => fs.rmdirSync(dir))
       }
       if (status === 'absent') create(record, Buffer.from(owner(profile)))
       configure(profile)
+      if (autoStart) {
+        if (!exists(manifest)) create(manifest, metadata)
+        if (previous && previous !== profile && exists(script)) remove(script, sha(startup(previous)))
+        if (!exists(script)) create(script, startup(profile))
+      }
       for (const [file, name, hash] of packageFiles) {
         if (exists(file)) {
           assert(status !== 'absent', '安装时出现同名文件')
           continue
         }
-        const bytes = fs.readFileSync(join(root, 'plugins', name))
+        const bytes = fs.readFileSync(join(source, 'plugins', name))
         assert.equal(sha(bytes), hash, '发行文件校验失败 ' + name)
         create(file, bytes)
       }

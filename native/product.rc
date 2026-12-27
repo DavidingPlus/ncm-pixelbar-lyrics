@@ -1,5 +1,6 @@
-#include <winver.h>
+#include <windows.h>
 LANGUAGE 9, 1
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "product.manifest"
 1 ICON "icon.ico"
 1 VERSIONINFO
 FILEVERSION 0,1,0,0

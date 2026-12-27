@@ -62,7 +62,7 @@ def write_icon():
     (BUILD / 'icon.ico').write_bytes(header + data)
 
 
-def compile_native():
+def compile_native(node):
     headers = obtain(CACHE / 'node-v22.24.0-headers.tar.gz', NODE_URL + 'node-v22.24.0-headers.tar.gz',
                      'F4A0E9F27DF462F6A72EADC685FC5088FE2824191CDC8A370E1C24C3144A8E12')
     obtain(CACHE / 'node.lib', NODE_URL + 'win-x64/node.lib',
@@ -77,7 +77,7 @@ def compile_native():
     if not vs:
         raise RuntimeError('Install Visual Studio 2019 or later with C++ x64 Build Tools and Windows SDK')
     subprocess.run(['tar.exe', '-xf', headers], cwd=BUILD, check=True)
-    subprocess.run([ROOT / 'scripts/native.cmd', vs, hook], cwd=BUILD, check=True)
+    subprocess.run([ROOT / 'scripts/native.cmd', vs, hook, node], cwd=BUILD, check=True)
 
 
 def runtime():
@@ -92,7 +92,7 @@ if __name__ == '__main__':
         raise RuntimeError('Windows x64 required')
     CACHE.mkdir(parents=True, exist_ok=True)
     PLUGINS.mkdir(exist_ok=True)
-    runtime()
+    node = runtime()
     obtain(PLUGINS / 'BetterNCMII-1.3.3.dll',
            'https://github.com/std-microblock/chromatic/releases/download/1.3.3/BetterNCMII.dll',
            PINS['loader'])
@@ -100,4 +100,4 @@ if __name__ == '__main__':
            'https://github.com/apoint123/inflink-rs/releases/download/v3.4.1/InfLink-rs.plugin',
            PINS['plugin'])
     write_icon()
-    compile_native()
+    compile_native(node)

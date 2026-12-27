@@ -33,17 +33,24 @@ def brand_runtime(node, output):
     if not handle:
         raise ct.WinError(ct.get_last_error())
     try:
-        # rc emits a null record then DWORD-aligned, ordinal icon and version records.
+        # rc emits a null record then DWORD-aligned icon, version and manifest records.
         res = (BUILD / 'product.res').read_bytes()
         pos = 32
+        dpi_manifest = False
         while pos < len(res):
             size, header, tag, kind, tag2, name, _, _, lang = struct.unpack_from('<II4HI2H', res, pos)
-            if tag != 0xffff or tag2 != 0xffff or kind not in (3, 14, 16):
+            if tag != 0xffff or tag2 != 0xffff or kind not in (3, 14, 16, 24):
                 raise ValueError('Unexpected product resource')
             pos += header
-            if not kernel.UpdateResourceW(handle, kind, name, lang, res[pos:pos+size], size):
+            payload = res[pos:pos+size]
+            if kind == 24:
+                # Replace Node's existing RT_MANIFEST, including its language, to avoid a second variant.
+                dpi_manifest = (name, lang) == (1, 0x0409) and b'PerMonitorV2' in payload
+            if not kernel.UpdateResourceW(handle, kind, name, lang, payload, size):
                 raise ct.WinError(ct.get_last_error())
             pos += (size + 3) & ~3
+        if not dpi_manifest:
+            raise ValueError('Missing PerMonitorV2 runtime manifest')
     except Exception:
         kernel.EndUpdateResourceW(handle, True)
         raise

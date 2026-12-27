@@ -40,6 +40,12 @@ export class Screen {
 
   constructor(private file: string, private open: () => Panel) {}
 
+  get status() {
+    return this.blocked ? 'blocked' : this.h ? 'connected' : this.lastError ? 'retrying' : 'idle'
+  }
+
+  get showingText() { return !!this.last?.[7] }
+
   checkPending() {
     if (!fs.existsSync(this.file)) return
     const h = this.open()
@@ -134,9 +140,8 @@ export class Screen {
         try { h.set(scene(original)) } catch { console.warn('未收到恢复确认，正在回读') }
         assert.equal(stableRead(h), original, '未能确认原屏恢复，已保留快照')
       } else if (current !== original) {
-        this.original = undefined
-        archive(this.file)
-        return
+        // 托盘恢复后仍会继续轮询，保留离线期间用户选择的新屏。
+        return this.relinquish()
       }
       fs.unlinkSync(this.file)
       this.original = undefined

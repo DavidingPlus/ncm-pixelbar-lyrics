@@ -32,6 +32,12 @@ export class Cache {
 
   constructor(private get = lyrics) {}
 
+  get status() {
+    if (this.rows.length) return 'playing'
+    if (this.id && this.recent.has(this.id)) return 'noLyrics'
+    return Number.isFinite(this.retryAt) ? 'retry' : 'loading'
+  }
+
   async load(id?: string, now = performance.now()) {
     if (this.id === id && now < this.retryAt) return
     this.request?.abort()

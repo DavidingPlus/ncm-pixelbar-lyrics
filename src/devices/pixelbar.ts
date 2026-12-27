@@ -72,8 +72,12 @@ function matches(d: Device) {
     && d.serialNumber && d.path
 }
 
+export function panels(hid: typeof import('node-hid')) {
+  return hid.devices(0x2d99, 0xa106).filter(matches)
+}
+
 export function connect(hid: typeof import('node-hid')): Panel {
-  const devices = hid.devices(0x2d99, 0xa106).filter(matches)
+  const devices = panels(hid)
   assert.equal(devices.length, 1, '未找到唯一的 Halo PixelBar')
   const d = devices[0]
   const h = new hid.HID(d.path!)

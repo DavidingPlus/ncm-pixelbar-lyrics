@@ -31,6 +31,7 @@ export function synchronizer(read: () => Playback | undefined,
       }
       void cache.load(current?.id)
       screen.tick(performance.now(), current?.state === 'playing' ? cache.line(current.ms) : undefined)
+      return state === 'playing' ? cache.status : state
     },
     stop() { void cache.load() }
   }

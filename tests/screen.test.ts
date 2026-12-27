@@ -85,6 +85,8 @@ for (const original of [white, pink]) {
     assert(!fs.existsSync(file))
     panel.online = true
     screen.tick(1600, 'A')
+    assert.equal(screen.status, 'connected')
+    assert(screen.showingText)
     const snapshot = fs.readFileSync(file, 'utf8')
     screen.tick(1700, 'A')
     screen.tick(2000)
@@ -94,12 +96,16 @@ for (const original of [white, pink]) {
     screen.tick(4000, 'B')
     panel.online = false
     screen.tick(5300, 'B')
+    assert.equal(screen.status, 'retrying')
+    assert(!screen.showingText)
     panel.online = true
     panel.id = 'B'
     screen.tick(7000, 'C')
     assert.equal(panel.texts, 2)
     panel.id = 'A'
     screen.tick(8600, 'B')
+    assert.equal(screen.status, 'connected')
+    assert(screen.showingText)
     screen.tick(8900)
     assert.deepEqual([panel.sets, panel.texts], [1, 3])
     assert.equal(fs.readFileSync(file, 'utf8'), snapshot)
@@ -125,6 +131,7 @@ test('external change while paused blocks further writes and exit restore', t =>
   panel.current = pink
   screen.tick(1200)
   screen.tick(1400, 'C')
+  assert.equal(screen.status, 'blocked')
   screen.finish()
   assert.deepEqual([panel.current, panel.sets, panel.texts], [pink, 1, 1])
   assert(!fs.existsSync(file))
@@ -156,6 +163,10 @@ test('recovery checks live owner, device, stale snapshot and changed layout', t 
     if (changed) panel.current = pink
     assert.throws(() => restart.checkPending(), /recover/)
     restart.recover()
+    if (changed) {
+      restart.tick(1000, 'A')
+      assert.equal(restart.status, 'blocked')
+    }
     assert.equal(panel.current, changed ? pink : white)
     assert(!fs.existsSync(file))
   }

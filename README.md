@@ -1,66 +1,46 @@
-# ncm-pixelbar-lyrics
+# NCM PixelBar Lyrics
 
-网易云音乐与花再 Halo PixelBar 音箱的轻量级实时歌词同步工具。
+把网易云音乐的逐行歌词显示在花再 Halo PixelBar 上。Windows x64 单文件体验版，无需安装 Node.js、npm、.NET 或开发工具。仅限本机验证，暂不公开发布。
 
-当前提供 Windows x64 **Node.js 源码运行版**，支持逐行显示歌词。独立 EXE 打包待讨论。插件发行文件放在项目 `plugins/` 内，构建和启动均不会安装插件。
+## 第一次使用
 
-仅适配本机网易云音乐 3.1.22.204707 x64、BetterNCM 1.3.3、InfLink-rs 3.4.1 和一台花再 Halo PixelBar。未经确认请勿执行部署命令。
+1. 将 `NcmPixelBarLyrics.exe` 放在固定、可写、仅自己可修改的目录。沿用已验证的路径限制，请选 D 至 Z 盘的本地英文路径，例如 `D:\Apps\NcmPixelBarLyrics`。卸载插件前不要移动目录或删除 `.state`。
+2. 从系统托盘完全退出网易云音乐。双击 EXE，阅读提示并确认安装。选择“否”会保留托盘图标，之后可右键选择“插件管理 → 安装插件”。
+3. 看到安装成功提示后，直接双击桌面上原有的网易云音乐快捷方式，播放歌曲。无需手动设置环境变量。已打开的旧终端可能没有继承新路径，请避免从旧终端启动播放器。
+4. 以后双击 EXE 即可。图标可能在通知区域的隐藏图标中。音箱或媒体会话尚未就绪时会在后台等待。
 
-## 构建
+仅适配网易云音乐 3.1.22.204707 x64、BetterNCM 1.3.3、InfLink-rs 3.4.1 和一台 Halo PixelBar。屏幕初始配置需为白色时钟 04 或粉色时钟 03。
 
-使用官方 Windows x64 Node.js 22.24.0、pnpm 12.29.0、VS 2019 或更高版本的 C++ x64 Build Tools、Windows SDK、Python 3.11，以及 Windows 自带的 curl 和 tar。在项目根目录执行。
+## 托盘操作
+
+- **退出并恢复原屏**。首次播放时才接管屏幕，暂停、停止和关闭网易云均保留当前画面。请在音箱仍连接时从托盘退出。用户主动改屏后，本次运行停止写入，退出时保留用户设置。
+- **查看运行日志**。打开 `.state\run.log`。无有效会话时先在网易云播放歌曲。切歌、时间轴未就绪或获取歌词失败时，屏幕可能暂时空白。
+- **插件管理**。先从托盘完全退出网易云。修复只补回缺件或路径配置，卸载只移除归属和指纹匹配的组件。发现冲突请保留现场查看日志。
+- 若断开 USB，请插回同一接口。异常退出或离线退出后，请在原目录重新启动工具。它会核对 `.state\screen.json`、进程、设备和屏幕状态，符合条件才会恢复原屏。
+
+安装将向网易云目录添加 `msimg32.dll`，配置用户级 `BETTERNCM_PROFILE` 指向 EXE 旁的 `.state\betterncm`，并在其中安装 InfLink-rs。第三方代码在播放器内运行。归属记录位于 `.state\owner.json`。安装、修复及卸载会向 Windows 通知环境变化，不修改快捷方式，不自动重启播放器或资源管理器。
+
+## 构建与诊断
+
+使用官方 Windows x64 Node.js 22.24.0、pnpm 12.29.0、VS 2019 或更高版本的 C++ x64 Build Tools、Windows SDK、Python 3.11，以及系统自带的 curl 和 tar。在仓库根目录执行。
 
 ~~~powershell
 # 本机 NVM 尚未激活时，仅为当前终端选择版本
 $env:Path = "$env:NVM_HOME\nodejs\v22.24.0;$env:Path"
-node -v
-pnpm.cmd --version
 pnpm.cmd install --frozen-lockfile
-pnpm.cmd run build
+pnpm.cmd build
 ~~~
 
-pnpm 按锁文件安装依赖，跳过 `node-hid` 的安装脚本。构建脚本校验其 Windows x64 预编译模块，按需下载并校验 Node 头文件、`node.lib`、node-gyp 延迟加载源文件和两个插件包。已有资源哈希不符时停止。
-
-`pnpm.cmd run build` 会编译 `.build/gsm.node` 和 TypeScript，并运行离线回归测试。单独运行 `pnpm.cmd test` 需本地已有两个插件包。无需历史研究目录或上游源码仓库。
-
-每次推送到 GitHub 时，[CI](.github/workflows/ci.yml) 会在 Windows 上执行 `pnpm install --frozen-lockfile` 和 `pnpm build`。
-
-## 使用
+构建会按需下载并校验锁定的头文件、导入库、延迟加载源文件和插件包，编译原生绑定与 TypeScript，运行离线测试、SEA 打包及隔离自检，输出 `dist\NcmPixelBarLyrics.exe`。构建不安装插件。单独运行 `pnpm.cmd test` 需要两个发行包已在 `plugins\` 下。[推送 CI](.github/workflows/build.yml) 执行相同构建。
 
 ~~~powershell
 pnpm.cmd start help
 pnpm.cmd start status
 pnpm.cmd start
+.\dist\NcmPixelBarLyrics.exe help | Out-Host
+.\dist\NcmPixelBarLyrics.exe status | Out-Host
 ~~~
 
-- `help`、`--help` 和 `-h` 均可查看命令用法，无需连接音箱或启动网易云。
-- `status` 检查本机版本、插件记录、GSMTC 会话和屏幕配置。`absent` 表示尚未安装，原版播放器通常不会提供所需的曲号。`installed` 表示文件与用户配置匹配，实际工作还需要有效的媒体会话。
-- 启动后可最小化终端。首次播放接管屏幕，仅接受白色时钟 04 和粉色时钟 03。暂停、停播或关闭网易云都保留最后一帧。切歌、尚无有效位置或未取得歌词时可能短暂空白。
-- 输入 `q` 并回车或按 `Ctrl+C` 安全退出。工具确认仍占用屏幕后恢复原屏。外部改屏会停止写入并保留新设置。
-- 异常退出后，连接同一设备并在同一目录执行 `pnpm.cmd start recover`，核对遗留快照。不要手工清除 `.state/`，也不要在接管期间移动项目。
+源码运行时使用仓库根目录的 `.state`，EXE 使用自身目录下的 `.state`。安装与卸载请使用同一目录的入口。保留 `start`、`status`、`recover`、`help` 和 `install|repair|uninstall --consent`。源码模式可输入 q 回车或 Ctrl+C 退出。GUI 版命令行输出可用管道读取，不传参数时进入托盘。
 
-## 插件管理
-
-插件部署已通过[原版客户端实机联调](docs/mvp-live.md)，验收结束后已卸载。仅当明确同意下列变更并已从系统托盘完全退出网易云时，单独选择需要的命令。
-
-| 命令 | 作用 |
-| --- | --- |
-| `pnpm.cmd start install --consent` | 新增加载器、配置用户插件路径，重复安装时检查已有文件 |
-| `pnpm.cmd start repair --consent` | 仅补回本项目缺失的组件或配置 |
-| `pnpm.cmd start uninstall --consent` | 移除归属及指纹匹配的组件和本项目设置的用户变量，保留无关文件 |
-
-原始发行文件保留在 `plugins/`。安装会在现有网易云目录新增 `msimg32.dll`，将用户级 `BETTERNCM_PROFILE` 设为本项目的 `.state\betterncm`，并把 InfLink-rs 放入其 `plugins` 子目录。使用插件默认的 SMTC 开关，不修改客户端程序、VC 库、快捷方式和播放器偏好。归属记录在 `.state\owner.json`，卸载前不要移动项目。
-
-[BetterNCM 1.3.3](https://github.com/std-microblock/chromatic/blob/1.3.3/src/dllmain.cpp) 在启动时读取环境变量。**启动进程没有继承变量时，插件会回落到 `C:\betterncm`。** 安装后可以在项目根目录用下列 PowerShell 命令从原桌面快捷方式启动，无需注销 Windows。
-
-~~~powershell
-$expected = (Resolve-Path -LiteralPath '.state\betterncm' -ErrorAction Stop).Path
-$configured = [Environment]::GetEnvironmentVariable('BETTERNCM_PROFILE', 'User')
-if ($configured -ne $expected) { throw '插件目录不匹配，请先检查安装状态' }
-$env:BETTERNCM_PROFILE = $configured
-Start-Process -FilePath (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '网易云音乐.lnk')
-~~~
-
-这只刷新当前终端的环境。若要直接双击原快捷方式，重新登录 Windows 可确保资源管理器继承新变量。卸载后关闭曾手动设置变量的终端即可。不要在安装期间移动项目或删除 `.state/`。
-
-[架构与测试记录](docs/mvp.md) · [实机联调](docs/mvp-live.md) · [第三方来源与分发限制](THIRD_PARTY.md) · [历史研究索引](docs/README.md)
+[Phase 5.1 构建与测试](docs/tray-sea.md) · [Phase 5 架构](docs/mvp.md) · [原版联调](docs/mvp-live.md) · [第三方来源与分发限制](THIRD_PARTY.md) · [历史研究](docs/README.md)

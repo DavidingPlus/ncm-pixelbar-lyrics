@@ -1,4 +1,4 @@
-# ncm-pixelbar-lyrics 早期研究记录
+# NCM PixelBar Lyrics 早期研究记录
 
 网易云音乐与花再 Halo PixelBar 音箱的轻量级实时歌词同步工具。
 

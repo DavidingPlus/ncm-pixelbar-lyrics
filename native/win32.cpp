@@ -46,7 +46,7 @@ void confirm(int action) {
     }
 }
 
-void run(std::promise<bool> ready) {
+void run(std::promise<bool> ready, bool installed) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     wchar_t exe[32768];
     GetModuleFileNameW(nullptr, exe, _countof(exe));
@@ -74,6 +74,7 @@ void run(std::promise<bool> ready) {
     menu[3].row = TrayRow::device;
     menu[4].row = TrayRow::player;
     menu[10].row = TrayRow::exit;
+    if (installed) std::move(menu + 7, std::end(menu), menu + 6);
     tray icon{exe, title, menu};
     if (tray_init(&icon) != 0) { ready.set_value(false); return; }
     ready.set_value(true);
@@ -160,7 +161,7 @@ napi_value openTray(napi_env env, napi_callback_info info) {
     logFile = arg(env, info);
     std::promise<bool> ready;
     auto ok = ready.get_future();
-    ui = std::thread(run, std::move(ready));
+    ui = std::thread(run, std::move(ready), arg(env, info, 1) == L"installed");
     if (!ok.get()) return fail(env, "无法创建托盘窗口");
     return nullptr;
 }
@@ -230,6 +231,22 @@ bool imageMatches(HANDLE process, const std::wstring& expected) {
     return size > 4 && size < _countof(path) && !_wcsicmp(path + 4, expected.c_str());
 }
 
+napi_value stopTray(napi_env env, napi_callback_info info) {
+    HWND tray = FindWindowW(WC_TRAY_CLASS_NAME, nullptr);
+    DWORD pid{};
+    if (!tray || !GetWindowThreadProcessId(tray, &pid)) return nullptr;
+    HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return fail(env, "无法检查正在运行的歌词工具");
+    bool ok = imageMatches(process, arg(env, info));
+    if (ok) {
+        PostMessageW(tray, WM_CANCELMODE, 0, 0);
+        PostMessageW(tray, WM_CLOSE, 0, 0);
+        ok = WaitForSingleObject(process, 10000) == WAIT_OBJECT_0;
+    }
+    CloseHandle(process);
+    return ok ? nullptr : fail(env, "请先从托盘退出正在运行的歌词工具");
+}
+
 void CALLBACK onPlayerExit(void*, BOOLEAN) { playerClosed = true; }
 
 napi_value watchPlayer(napi_env env, napi_callback_info info) {
@@ -279,7 +296,8 @@ bool bindWindows(napi_env env, napi_value fn) {
         {"lock", nullptr, lockInstance}, {"openTray", nullptr, openTray}, {"update", nullptr, update},
         {"command", nullptr, poll}, {"notify", nullptr, notify}, {"closeTray", nullptr, close},
         {"regRead", nullptr, regRead}, {"setProfile", nullptr, setProfile}, {"broadcast", nullptr, broadcast},
-        {"ensureStopped", nullptr, ensureStopped}, {"watchPlayer", nullptr, watchPlayer}
+        {"ensureStopped", nullptr, ensureStopped}, {"watchPlayer", nullptr, watchPlayer},
+        {"stopTray", nullptr, stopTray}
     };
     return napi_define_properties(env, fn, _countof(methods), methods) == napi_ok &&
         napi_add_env_cleanup_hook(env, [](void*) {

@@ -37,6 +37,19 @@ async function main() {
     loadGsm().lock()
     return manage(root, cmd, flag)
   }
+  if (portable && (cmd === 'setup' || cmd === 'remove') && flag === '--consent') {
+    const target = resolve(process.argv[4])
+    const win = loadGsm()
+    win.ensureStopped()
+    win.stopTray(join(target, 'runtime/NCM PixelBar Lyrics.exe'))
+    win.lock()
+    const status = plugins(target).inspect()
+    if (cmd === 'setup') return manage(target, status === 'absent' ? 'install' : 'repair', flag)
+    const pending = join(target, '.state/screen.json')
+    if (exists(pending)) new Screen(pending, () => connect(loadHid())).recover()
+    if (status !== 'absent') return manage(target, 'uninstall', flag)
+    return
+  }
   if (!['start', 'status', 'recover'].includes(cmd)) {
     throw Error('未知命令，请运行 ' + usage + ' help 查看用法')
   }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { loadGsm, portable, root as packageRoot } from '../app/native'
 import * as fs from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { Action, deployment, sha } from './deploy'
 import pins from './pins.json'
 
@@ -15,7 +15,10 @@ export function detect() {
     if (file) candidates.push(dirname(file))
   }
   candidates.push(join(process.env.SCOOP || join(homedir(), 'scoop'), 'apps/neteasemusic/current'))
-  const dirs = [...new Set(candidates.filter(d => fs.existsSync(join(d, 'cloudmusic.exe'))).map(d => fs.realpathSync(d)))]
+  // Inno's RedirectionGuard blocks traversal of Scoop's current junction.
+  const dirs = [...new Set(candidates.map(d => fs.lstatSync(d, { throwIfNoEntry: false })?.isSymbolicLink()
+    ? resolve(dirname(d), fs.readlinkSync(d)) : d)
+    .filter(d => fs.existsSync(join(d, 'cloudmusic.exe'))).map(d => fs.realpathSync(d)))]
   assert.equal(dirs.length, 1, '找不到唯一的网易云安装目录')
   const app = dirs[0]
   const exe = fs.readFileSync(join(app, 'cloudmusic.exe'))

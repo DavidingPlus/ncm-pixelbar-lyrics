@@ -8,6 +8,7 @@
   "scripts": {
     "test": "tsc && node --test .build/js/tests/*.test.js",
     "build": "python scripts/build.py && pnpm test && python -B scripts/pack.py",
+    "setup": "pnpm run build --installer",
     "start": "node .build/js/src/app/main.js"
   },
   "dependencies": {

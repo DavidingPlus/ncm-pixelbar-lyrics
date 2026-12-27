@@ -69,10 +69,12 @@ export function openTray(screen: Screen, hid: ReturnType<typeof loadHid>, client
     }
   }
 
-  win.openTray(log)
+  const installed = exists(join(root, 'unins000.dat'))
+  win.openTray(log, installed ? 'installed' : 'portable')
   try {
     const initial = inspect()
-    if (initial === 'absent' && !automatic) win.notify('', 'install')
+    if (initial !== 'installed' && installed) win.notify('请重新运行安装包修复插件。', 'error')
+    else if (initial === 'absent' && !automatic) win.notify('', 'install')
     else if (initial === 'incomplete') win.notify('插件不完整，请在托盘菜单中选择修复插件。', 'error')
   } catch (e) {
     console.error(String(e))
@@ -80,7 +82,7 @@ export function openTray(screen: Screen, hid: ReturnType<typeof loadHid>, client
   }
 
   return (poll: () => string, cmd: Action | '') => {
-    if (cmd) {
+    if (cmd && !installed) {
       try {
         const result = manage(root, cmd, '--consent')
         inspect()

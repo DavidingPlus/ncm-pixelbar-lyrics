@@ -4,6 +4,7 @@ import os
 import shutil
 import struct
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -106,6 +107,21 @@ def check(folder):
     shutil.copyfile(HID, hid)
 
 
+def installer(folder):
+    iscc = os.getenv('ISCC') or shutil.which('ISCC.exe')
+    if not iscc:
+        for base in (Path(os.environ['LOCALAPPDATA']) / 'Programs', Path(os.environ['ProgramFiles(x86)'])):
+            candidate = base / 'Inno Setup 6/ISCC.exe'
+            if candidate.is_file():
+                iscc = candidate
+                break
+    if not iscc:
+        raise RuntimeError('Set ISCC to the path of Inno Setup 6 ISCC.exe')
+    subprocess.run([iscc, '/Qp', f'/DPortable={folder}', f'/O{DIST}', ROOT / 'scripts/setup.iss'], check=True)
+    setup = DIST / (NAME + ' Setup x64.exe')
+    print(setup, setup.stat().st_size, 'bytes', sha(setup))
+
+
 if __name__ == '__main__':
     DIST.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=BUILD, prefix='便携 测试 ') as tmp:
@@ -116,3 +132,5 @@ if __name__ == '__main__':
         archive = Path(shutil.make_archive(str(DIST / NAME), 'zip', tmp, NAME))
         print(DIST / NAME, sum(p.stat().st_size for p in folder.rglob('*') if p.is_file()), 'bytes')
         print(archive, archive.stat().st_size, 'bytes', sha(archive))
+        if '--installer' in sys.argv:
+            installer(folder)

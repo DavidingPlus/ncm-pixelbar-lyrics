@@ -39,8 +39,9 @@ interface Windows {
   setProfile(value: string): void
   broadcast(): void
   ensureStopped(): void
+  stopTray(exe: string): void
   watchPlayer(exe: string): string
-  openTray(log: string): void
+  openTray(log: string, mode: string): void
   update(text: string, device: string, player: string, plugin: string, syncing: boolean): void
   command(): Action | 'exit' | 'closed' | ''
   notify(message: string, type: 'error' | 'info' | 'install'): void

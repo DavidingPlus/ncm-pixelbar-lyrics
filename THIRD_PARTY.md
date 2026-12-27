@@ -2,7 +2,7 @@
 
 NCM PixelBar Lyrics 仅用于本机验证。便携目录随附本清单和 licenses 下的许可文本，尚未完成公开分发审查。
 
-构建先核对官方 Node.js x64 文件摘要，再将副本命名为 `runtime\NCM PixelBar Lyrics.exe`，替换文件版本、产品名称、描述和图标。副本移除了变更后失效的原签名，未重新编译 Node.js。启动器和运行时副本均未签名。
+构建先核对官方 Node.js x64 文件摘要，再将副本命名为 `runtime\NCM PixelBar Lyrics.exe`，替换文件版本、产品名称、描述、图标和 PerMonitorV2 清单。副本移除了变更后失效的原签名，未重新编译 Node.js。启动器和运行时副本均未签名。
 
 | 组件 | 使用位置及来源 | 许可或声明 |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ NCM PixelBar Lyrics 仅用于本机验证。便携目录随附本清单和 licen
 
 两个插件版本的许可证原文经本地比对，SHA-256 均为 `3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986`。插件及已知运行缓存指纹见便携目录的 `app/dependencies/pins.json`，对应仓库的 `src/dependencies/pins.json`。Node、node-hid、SDK 和延迟加载源文件指纹见仓库的 `scripts/build.py`。
 
-构建依赖包括 TypeScript 5.9.3（Apache-2.0）、@types/node 22.19.1、undici-types 6.21.0 和 pkg-prebuilds 1.1.0（MIT），版本及完整性记录在仓库的 `pnpm-lock.yaml`。Windows SDK、Visual Studio、Python、pnpm 和网易云客户端均由本机提供。未捆绑客户端、歌曲或歌词。
+构建依赖包括 TypeScript 5.9.3（Apache-2.0）、@types/node 22.19.1、undici-types 6.21.0 和 pkg-prebuilds 1.1.0（MIT），版本及完整性记录在仓库的 `pnpm-lock.yaml`。安装包基于 [Inno Setup 6](https://jrsoftware.org/isinfo.php) 构建。Windows SDK、Visual Studio、Python、pnpm 和网易云客户端均由本机提供。未捆绑客户端、歌曲或歌词。
 
 ## 公开发布前的核对项
 

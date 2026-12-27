@@ -102,11 +102,11 @@ def compile_native(node, version, file_version):
                   'https://raw.githubusercontent.com/nodejs/node-gyp/v11.5.0/src/win_delay_load_hook.cc',
                   'EC2357FFDF512151C21A52326AD3396AAA650B83E5C4A31153D216A155F68ECC')
     vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
-    vs = subprocess.check_output([vswhere, '-latest', '-products', '*', '-version', '[16,)',
+    vs = subprocess.check_output([vswhere, '-latest', '-products', '*', '-version', '[16.11,)',
                                   '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
                                   '-property', 'installationPath', '-utf8'], encoding='utf8').strip()
     if not vs:
-        raise RuntimeError('Install Visual Studio 2019 or later with C++ x64 Build Tools and Windows SDK')
+        raise RuntimeError('Install Visual Studio 2019 16.11 or later with C++ x64 Build Tools and Windows SDK')
     (BUILD / 'app_version.h').write_text(
         f'#define APP_VERSION "{version}"\n#define APP_FILE_VERSION "{file_version}"\n'
         f'#define APP_VERSION_NUM {file_version.replace(".", ",")}\n', encoding='ascii')

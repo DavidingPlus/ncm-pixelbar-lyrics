@@ -55,7 +55,7 @@ if ((Get-Content "$exe.sha256" -Raw -ErrorAction Stop).TrimEnd() -ne "$((Get-Fil
 
 ## 构建与诊断
 
-使用官方 Windows x64 Node.js 22.24.0、pnpm 12.29.0、VS 2019 或更高版本的 C++ x64 Build Tools、Windows SDK、Python 3.11，以及系统自带的 curl 和 tar。在仓库根目录执行。
+使用官方 Windows x64 Node.js 22.24.0、pnpm 12.29.0、VS 2019 16.11 或更高版本的 C++ x64 Build Tools、Windows SDK、Python 3.11，以及系统自带的 curl 和 tar。在仓库根目录执行。
 
 ~~~powershell
 # 本机 NVM 尚未激活时，仅为当前终端选择版本

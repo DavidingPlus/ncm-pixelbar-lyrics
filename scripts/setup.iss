@@ -1,13 +1,14 @@
 ﻿#define Name "NCM PixelBar Lyrics"
 #define Exe Name + ".exe"
-#define Version GetStringFileInfo(Stage + "\" + Exe, "ProductVersion")
+#define Launcher Stage + "\" + Exe
+#define Version GetStringFileInfo(Launcher, "ProductVersion")
 
 [Setup]
 AppId=NcmPixelBarLyrics
 AppName={#Name}
 AppVersion={#Version}
 AppVerName={#Name} {#Version}
-VersionInfoVersion={#Version}.0
+VersionInfoVersion={#GetVersionNumbersString(Launcher)}
 DefaultDirName={localappdata}\Programs\{#Name}
 DisableDirPage=no
 DisableProgramGroupPage=yes
@@ -19,7 +20,7 @@ RestartApplications=no
 AllowUNCPath=no
 AllowNetworkDrive=no
 UninstallDisplayIcon={app}\{#Exe}
-OutputBaseFilename={#Name} Setup x64
+OutputBaseFilename=NCM-PixelBar-Lyrics-{#Version}-x64
 SetupIconFile=..\.build\icon.ico
 Compression=lzma2/normal
 SolidCompression=yes

@@ -1,9 +1,11 @@
 """Build and test the Windows x64 application and optionally compile its Inno installer."""
+import argparse
 import ctypes as ct
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
@@ -21,6 +23,29 @@ PINS = json.loads((ROOT / 'src/dependencies/pins.json').read_text())
 NODE_URL = 'https://nodejs.org/dist/v22.24.0/'
 MODULES = ROOT / 'node_modules'
 HID = MODULES / 'node-hid/prebuilds/HID-win32-x64/node-napi-v4.node'
+
+
+def app_version(tag):
+    if not tag:
+        return '0.0.0-dev'
+    parts = tag.removeprefix('v').split('.')
+    # Each Windows VERSIONINFO component occupies an unsigned 16-bit word.
+    if not tag.startswith('v') or len(parts) != 3 or any(
+            not re.fullmatch(r'0|[1-9][0-9]{0,4}', part) or int(part) > 65535 for part in parts):
+        raise ValueError('Expected vX.Y.Z with decimal components 0..65535 and no leading zeros')
+    return tag[1:]
+
+
+def check_version(file, version, file_version):
+    # Inno pads the string fields with spaces. Also verify the numeric PE fields.
+    actual = subprocess.check_output([
+        'powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
+        '$v = (Get-Item -LiteralPath $env:VERSION_FILE).VersionInfo; '
+        '$v.ProductVersion.Trim(); $v.FileVersion.Trim(); '
+        '$v.ProductVersionRaw.ToString(); $v.FileVersionRaw.ToString()'
+    ], env=dict(os.environ, VERSION_FILE=str(file)), text=True).splitlines()
+    if actual != [version, file_version, file_version, file_version]:
+        raise ValueError(f'Version mismatch: {file}, expected {version} / {file_version}, got {actual}')
 
 
 def sha(file):
@@ -68,7 +93,7 @@ def write_icon():
     (BUILD / 'icon.ico').write_bytes(header + data)
 
 
-def compile_native(node):
+def compile_native(node, version, file_version):
     headers = obtain(CACHE / 'node-v22.24.0-headers.tar.gz', NODE_URL + 'node-v22.24.0-headers.tar.gz',
                      'F4A0E9F27DF462F6A72EADC685FC5088FE2824191CDC8A370E1C24C3144A8E12')
     obtain(CACHE / 'node.lib', NODE_URL + 'win-x64/node.lib',
@@ -82,9 +107,9 @@ def compile_native(node):
                                   '-property', 'installationPath', '-utf8'], encoding='utf8').strip()
     if not vs:
         raise RuntimeError('Install Visual Studio 2019 or later with C++ x64 Build Tools and Windows SDK')
-    version = json.loads((ROOT / 'package.json').read_text(encoding='utf8'))['version']
     (BUILD / 'app_version.h').write_text(
-        f'#define APP_VERSION "{version}"\n#define APP_VERSION_NUM {version.replace(".", ",")},0\n')
+        f'#define APP_VERSION "{version}"\n#define APP_FILE_VERSION "{file_version}"\n'
+        f'#define APP_VERSION_NUM {file_version.replace(".", ",")}\n', encoding='ascii')
     subprocess.run(['tar.exe', '-xf', headers], cwd=BUILD, check=True)
     subprocess.run([ROOT / 'scripts/native.cmd', vs, hook, node], cwd=BUILD, check=True)
 
@@ -166,7 +191,11 @@ def stage(folder):
     (folder / 'README.md').write_text(usage.rstrip() + '\n', encoding='utf8')
 
 
-def check(folder):
+def check(folder, version, file_version):
+    for file in (folder / EXE, folder / 'runtime' / EXE):
+        check_version(file, version, file_version)
+    if f'{NAME}  {version}\n'.encode('utf-16le') not in (folder / 'native/gsm.node').read_bytes():
+        raise ValueError('Tray About version mismatch')
     env = dict(os.environ, PATH='', NODE_OPTIONS='', NODE_PATH='')
 
     def run(args):
@@ -188,7 +217,7 @@ def check(folder):
     shutil.copyfile(HID, hid)
 
 
-def installer(folder):
+def installer(folder, version, file_version):
     iscc = os.getenv('ISCC') or shutil.which('ISCC.exe')
     if not iscc:
         scoop = Path(os.getenv('SCOOP', Path.home() / 'scoop'))
@@ -201,12 +230,26 @@ def installer(folder):
                 break
     if not iscc:
         raise RuntimeError('Set ISCC to the path of Inno Setup 6 ISCC.exe')
-    subprocess.run([iscc, '/Qp', f'/DStage={folder}', f'/O{DIST}', ROOT / 'scripts/setup.iss'], check=True)
-    setup = DIST / (NAME + ' Setup x64.exe')
-    print(setup, setup.stat().st_size, 'bytes', sha(setup))
+    subprocess.run([iscc, '/Qp', f'/DStage={folder}', f'/O{folder.parent}', ROOT / 'scripts/setup.iss'], check=True)
+    setup = folder.parent / f'NCM-PixelBar-Lyrics-{version}-x64.exe'
+    check_version(setup, version, file_version)
+    digest = sha(setup)
+    setup = setup.replace(DIST / setup.name)
+    setup.with_suffix('.exe.sha256').write_text(f'{digest}  {setup.name}\n', encoding='ascii', newline='\n')
+    print(setup, setup.stat().st_size, 'bytes', digest)
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    try:
+        version = app_version(os.getenv('RELEASE_TAG'))
+    except ValueError as error:
+        parser.error(str(error))
+    parser.add_argument('--version', action='version', version=version)
+    parser.add_argument('--installer', action='store_true')
+    args = parser.parse_args()
+    file_version = version.partition('-')[0] + '.0'
+    print(f'Building {NAME} {version} ({file_version})', flush=True)
     if sys.platform != 'win32':
         raise RuntimeError('Windows x64 required')
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -218,14 +261,14 @@ if __name__ == '__main__':
     obtain(PLUGINS / 'InfLink-rs.plugin',
            'https://github.com/apoint123/inflink-rs/releases/download/v3.4.1/InfLink-rs.plugin',
            PINS['plugin'])
-    write_icon()
-    compile_native(node)
     subprocess.run([shutil.which('pnpm') or 'pnpm.cmd', 'test'], cwd=ROOT, check=True)
+    write_icon()
+    compile_native(node, version, file_version)
     with TemporaryDirectory(dir=BUILD, prefix='构建 自检 ') as tmp:
         folder = Path(tmp) / NAME
         stage(folder)
-        check(folder)
+        check(folder, version, file_version)
         shutil.copytree(folder, DIST / NAME, dirs_exist_ok=True)
         print(DIST / NAME, sum(p.stat().st_size for p in folder.rglob('*') if p.is_file()), 'bytes')
-        if '--installer' in sys.argv:
-            installer(folder)
+        if args.installer:
+            installer(folder, version, file_version)

@@ -1,6 +1,5 @@
 {
   "name": "ncm-pixelbar-lyrics",
-  "version": "0.1.1",
   "description": "NCM PixelBar Lyrics · 网易云音乐与花再 Halo PixelBar 音箱的轻量级实时歌词同步工具。",
   "private": true,
   "packageManager": "pnpm@12.29.0",
